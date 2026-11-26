@@ -451,6 +451,7 @@ export async function startSportsCoreMatch(matchId: string, accessToken: string)
   return toLegacyMatch(response.data);
 }
 
+// Exemplo ao atualizar um placar
 export async function updateSportsCoreScoreboard(
   matchId: string,
   input: SportsCoreScoreboardPatch,

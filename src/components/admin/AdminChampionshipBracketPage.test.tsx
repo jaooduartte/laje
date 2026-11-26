@@ -1621,7 +1621,12 @@ describe("AdminChampionshipBracketPage - Etapa 13", () => {
     renderPage();
 
     expect(await screen.findByText("Numeração dos jogos")).toBeInTheDocument();
-    expect(await screen.findByText("Futsal: 1 jogo")).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Expandir programação de Dia 1",
+      }),
+    );
+    expect(await screen.findByText("1 jogo")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
 

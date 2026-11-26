@@ -6,6 +6,7 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
 };
 
+// Onde o frontend é direcionado para a API local.
 function createApiProxy(mode: string) {
   const target = loadEnv(mode, process.cwd(), "API_").API_PROXY_TARGET;
   return target

@@ -6,7 +6,7 @@ import { installAwsErrorMonitoring } from "./lib/observability.ts";
 import "./index.css";
 import "./mobile-layout-fixes.css";
 
-// LAJE-40 telemetry and render fallback are scoped to the TCC AWS deployment.
+// Inicia o React no elemento raiz do DOM e renderiza o componente principal da aplicação. Se a integração com o backend AWS estiver habilitada, envolve o componente App em um AwsErrorBoundary para capturar erros relacionados à AWS.
 installAwsErrorMonitoring();
 createRoot(document.getElementById("root")!).render(
   isAwsBackendEnabled() ? (

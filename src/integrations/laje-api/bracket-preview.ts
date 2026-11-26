@@ -1,3 +1,4 @@
+// Arquivo responsável por solicitar a criação e gerenciamento de jobs de prévia de chaveamento no backend AWS, incluindo a criação de jobs, consulta de status e detalhes, cancelamento e criação de chaveamentos a partir de jobs de prévia. As funções utilizam a API dedicada do LAJE para interagir com o backend AWS, garantindo que os tokens de acesso sejam incluídos nas requisições quando disponíveis.
 import type {
   ChampionshipBracketPreviewDay,
   ChampionshipBracketPreviewJob,
@@ -9,6 +10,7 @@ interface DataResponse<T> {
   data: T;
 }
 
+// PRINCIPAL REGRA: Onde solicita a geração de um job de preview de bracket no backend AWS, retornando os detalhes do job criado.
 export async function startAwsBracketPreviewJob(
   championshipId: string,
   payload: ChampionshipBracketSetupFormValues,

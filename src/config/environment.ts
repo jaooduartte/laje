@@ -29,6 +29,7 @@ const publicEnvironmentSchema = z.object({
   VITE_SUPABASE_PUBLISHABLE_KEY: optionalStringSchema,
 });
 
+// Onde as váriaveis são lidas
 const parsedEnvironment = publicEnvironmentSchema.safeParse({
   VITE_BACKEND_PROVIDER: import.meta.env.VITE_BACKEND_PROVIDER,
   VITE_API_URL: import.meta.env.VITE_API_URL,

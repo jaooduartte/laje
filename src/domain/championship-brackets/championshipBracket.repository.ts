@@ -750,6 +750,19 @@ export async function fetchChampionshipBracketLocationTemplates(): Promise<{
 export async function saveChampionshipBracketLocationTemplate(
   payload: ChampionshipBracketLocationTemplateSaveInput,
 ): Promise<{ data: string | null; error: Error | null }> {
+  if (isAwsBackendEnabled()) {
+    return invokeAwsBracketOperation<string>("location-template-save", {
+      input: {
+        id: payload.id ?? null,
+        name: payload.name,
+        courts: payload.courts.map((court) => ({
+          name: court.name,
+          sport_ids: court.sport_ids,
+        })),
+      },
+    });
+  }
+
   const response = await supabase.rpc("save_championship_bracket_location_template", {
     _payload: {
       id: payload.id ?? null,
@@ -779,6 +792,13 @@ export async function saveChampionshipBracketLocationTemplate(
 export async function deleteChampionshipBracketLocationTemplate(
   location_template_id: string,
 ): Promise<{ error: Error | null }> {
+  if (isAwsBackendEnabled()) {
+    const response = await invokeAwsBracketOperation<string>("location-template-delete", {
+      input: { id: location_template_id },
+    });
+    return { error: response.error };
+  }
+
   const response = await supabase
     .from("championship_bracket_location_templates")
     .delete()

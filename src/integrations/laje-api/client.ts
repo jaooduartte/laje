@@ -76,7 +76,6 @@ export async function lajeApiRequest<ResponseType>(
       credentials: "include",
     });
   } catch (error) {
-    // An intentional cancellation is not an incident; preserve the original error.
     if (!(error instanceof Error && error.name === "AbortError")) {
       reportBrowserFailure("api-network");
     }
