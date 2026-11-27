@@ -179,7 +179,7 @@ function OrganizerTeamsSelector({
       </PopoverTrigger>
       <PopoverContent
         withPortal={false}
-        className="w-[340px] border-border/50 bg-background/80 p-3 backdrop-blur-xl"
+        className="w-85 border-border/50 bg-background/80 p-3 backdrop-blur-xl"
         align="start"
       >
         <div

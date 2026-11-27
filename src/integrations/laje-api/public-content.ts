@@ -298,6 +298,7 @@ export async function listLeagueEventReservationRequestsFromApi(
 export async function createLeagueEventReservationRequestFromApi(
   payload: LeagueEventReservationCreatePayload,
 ) {
+  // Essa função envia os dados da solicitação de reserva para a API através de uma requisição POST.
   const response = await lajeApiRequest<DataResponse<ApiReservationDto>>(
     "/league-events/reservation-requests",
     {

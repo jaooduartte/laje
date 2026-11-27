@@ -298,6 +298,12 @@ export function LeagueCalendarPage() {
     eventSearch.trim().length > 0;
   const loadingWithFilters = loading || loadingYearLeagueEvents || loadingYearLeagueHolidays;
 
+  const handleActiveTabChange = (value: string) => {
+    if (value === CALENDAR_VIEW_TAB || value === RESERVATION_VIEW_TAB) {
+      setActiveTab(value);
+    }
+  };
+
   const handlePreviousMonth = () => {
     setMonthDate((currentMonthDate) => subMonths(currentMonthDate, 1));
   };
@@ -463,7 +469,7 @@ export function LeagueCalendarPage() {
       reservationFormValues={reservationFormValues}
       submittingReservationRequest={submittingReservationRequest}
       pendingReservationRequestConflicts={pendingReservationRequestConflicts}
-      onActiveTabChange={setActiveTab}
+      onActiveTabChange={handleActiveTabChange}
       onPreviousMonth={handlePreviousMonth}
       onNextMonth={handleNextMonth}
       onSelectedDateChange={handleSelectedDateChange}
