@@ -22,9 +22,9 @@ import { NotFoundPage } from "@/pages/not-found/NotFoundPage";
 const queryClient = new QueryClient();
 
 const App = () => (
-  <AutomaticThemeProvider>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+  <QueryClientProvider client={queryClient}>
+    <AuthProvider>
+      <AutomaticThemeProvider>
         <OnlineVisitorsProvider>
           <TooltipProvider>
             <Toaster />
@@ -110,9 +110,9 @@ const App = () => (
             </BrowserRouter>
           </TooltipProvider>
         </OnlineVisitorsProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  </AutomaticThemeProvider>
+      </AutomaticThemeProvider>
+    </AuthProvider>
+  </QueryClientProvider>
 );
 
 export default App;

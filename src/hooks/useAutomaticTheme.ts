@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isSupabaseBackendEnabled } from "@/config/environment";
+import { useAuth } from "@/hooks/useAuth";
+import { getDedicatedCurrentAdminAccount } from "@/integrations/laje-api/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeMode } from "@/lib/enums";
 import { isThemeMode, resolveEffectiveThemeMode, type ResolvedThemeMode } from "@/lib/theme";
@@ -61,6 +63,7 @@ function fetchCurrentUserThemePreference(userId: string) {
 }
 
 export function useAutomaticTheme() {
+  const { authSource, accessToken, user } = useAuth();
   const [preferredThemeMode, setPreferredThemeModeState] = useState<ThemeMode>(ThemeMode.AUTO);
   const [themeMode, setThemeMode] = useState<ResolvedThemeMode>(() =>
     resolveCurrentThemeMode(ThemeMode.AUTO),
@@ -109,6 +112,35 @@ export function useAutomaticTheme() {
   }, [preferredThemeMode, refreshThemeMode]);
 
   useEffect(() => {
+    if (authSource === "laje-api") {
+      themePreferenceCache = null;
+      themePreferenceRequest = null;
+
+      if (!user || !accessToken) {
+        setPreferredThemeMode(ThemeMode.AUTO);
+        return;
+      }
+
+      let isMounted = true;
+      setPreferredThemeMode(ThemeMode.AUTO);
+
+      void getDedicatedCurrentAdminAccount(accessToken)
+        .then((currentAdminAccount) => {
+          if (isMounted) {
+            setPreferredThemeMode(currentAdminAccount.themeModePreference);
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            setPreferredThemeMode(ThemeMode.AUTO);
+          }
+        });
+
+      return () => {
+        isMounted = false;
+      };
+    }
+
     if (!isSupabaseBackendEnabled()) {
       themePreferenceCache = null;
       themePreferenceRequest = null;
@@ -160,7 +192,7 @@ export function useAutomaticTheme() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [setPreferredThemeMode]);
+  }, [accessToken, authSource, setPreferredThemeMode, user]);
 
   return {
     preferredThemeMode,

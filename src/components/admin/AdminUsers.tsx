@@ -14,7 +14,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { isAwsBackendEnabled } from "@/config/environment";
-import { fetchAdminDirectoryFromApi } from "@/integrations/laje-api/admin-runtime";
+import {
+  createAdminUserFromApi,
+  deleteAdminUsersFromApi,
+  fetchAdminDirectoryFromApi,
+  resetAdminUsersPasswordSetupFromApi,
+  updateAdminUserFromApi,
+} from "@/integrations/laje-api/admin-runtime";
 import { supabase } from "@/integrations/supabase/client";
 import { useOnlineVisitorsProviderContext } from "@/components/online-visitors/OnlineVisitorsProvider";
 import { useAuth } from "@/hooks/useAuth";
@@ -818,54 +824,66 @@ export function AdminUsers({ canManageUsers = true }: Props) {
 
       setSavingEditedUserId(user.user_id);
 
-      if (namePayload) {
-        const { error } = await supabase.rpc("admin_update_user_name", namePayload);
-
-        if (error) {
-          setSavingEditedUserId(null);
-          await fetchAdminData();
-          toast.error(error.message);
-          return;
+      if (isAwsBackendEnabled()) {
+        if (loginIdentifierPayload) {
+          throw new Error("Alterar o login ainda não está disponível neste deployment AWS.");
         }
-      }
 
-      if (loginIdentifierPayload) {
-        const { error } = await supabase.rpc(
-          "admin_update_user_login_identifier",
-          loginIdentifierPayload,
-        );
-
-        if (error) {
-          setSavingEditedUserId(null);
-          await fetchAdminData();
-          toast.error(error.message);
-          return;
-        }
-      }
-
-      if (userAccessSelection) {
-        const { error } = await supabase.rpc("admin_set_user_access", {
-          _target_user_id: user.user_id,
-          _role: null,
-          _profile_id: userAccessSelection.profileId,
+        await updateAdminUserFromApi(user.user_id, {
+          ...(namePayload ? { name: namePayload._name } : {}),
+          ...(userAccessSelection ? { profileId: userAccessSelection.profileId } : {}),
+          ...(passwordPayload ? { newPassword: passwordPayload._new_password } : {}),
         });
+      } else {
+        if (namePayload) {
+          const { error } = await supabase.rpc("admin_update_user_name", namePayload);
 
-        if (error) {
-          setSavingEditedUserId(null);
-          await fetchAdminData();
-          toast.error(error.message);
-          return;
+          if (error) {
+            setSavingEditedUserId(null);
+            await fetchAdminData();
+            toast.error(error.message);
+            return;
+          }
         }
-      }
 
-      if (passwordPayload) {
-        const { error } = await supabase.rpc("admin_update_user_password", passwordPayload);
+        if (loginIdentifierPayload) {
+          const { error } = await supabase.rpc(
+            "admin_update_user_login_identifier",
+            loginIdentifierPayload,
+          );
 
-        if (error) {
-          setSavingEditedUserId(null);
-          await fetchAdminData();
-          toast.error(error.message);
-          return;
+          if (error) {
+            setSavingEditedUserId(null);
+            await fetchAdminData();
+            toast.error(error.message);
+            return;
+          }
+        }
+
+        if (userAccessSelection) {
+          const { error } = await supabase.rpc("admin_set_user_access", {
+            _target_user_id: user.user_id,
+            _role: null,
+            _profile_id: userAccessSelection.profileId,
+          });
+
+          if (error) {
+            setSavingEditedUserId(null);
+            await fetchAdminData();
+            toast.error(error.message);
+            return;
+          }
+        }
+
+        if (passwordPayload) {
+          const { error } = await supabase.rpc("admin_update_user_password", passwordPayload);
+
+          if (error) {
+            setSavingEditedUserId(null);
+            await fetchAdminData();
+            toast.error(error.message);
+            return;
+          }
         }
       }
 
@@ -890,29 +908,44 @@ export function AdminUsers({ canManageUsers = true }: Props) {
     setBulkProcessingAction(targetUserIds.length > 1 ? "RESET" : null);
     setResettingUserId(targetUserIds.length == 1 ? targetUserIds[0] : null);
 
-    const { data, error } = await supabase.rpc("admin_reset_users_password_setup", {
-      _target_user_ids: targetUserIds,
-    });
+    try {
+      let resetCount: number;
 
-    setBulkProcessingAction(null);
-    setResettingUserId(null);
+      if (isAwsBackendEnabled()) {
+        resetCount = await resetAdminUsersPasswordSetupFromApi(targetUserIds);
+      } else {
+        const { data, error } = await supabase.rpc("admin_reset_users_password_setup", {
+          _target_user_ids: targetUserIds,
+        });
 
-    if (error) {
-      toast.error(error.message);
-      return;
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        resetCount = data ?? 0;
+      }
+
+      toast.success(
+        resetCount == 1
+          ? "Usuário marcado como pendente para criar uma nova senha."
+          : `${resetCount} usuário(s) marcados como pendentes para criar uma nova senha.`,
+      );
+
+      setSelectedUserIds((currentSelectedUserIds) =>
+        currentSelectedUserIds.filter((selectedUserId) => !targetUserIds.includes(selectedUserId)),
+      );
+
+      void fetchAdminData();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível marcar os usuários para criar uma nova senha.",
+      );
+    } finally {
+      setBulkProcessingAction(null);
+      setResettingUserId(null);
     }
-
-    toast.success(
-      data == 1
-        ? "Usuário marcado como pendente para criar uma nova senha."
-        : `${data ?? 0} usuário(s) marcados como pendentes para criar uma nova senha.`,
-    );
-
-    setSelectedUserIds((currentSelectedUserIds) =>
-      currentSelectedUserIds.filter((selectedUserId) => !targetUserIds.includes(selectedUserId)),
-    );
-
-    void fetchAdminData();
   };
 
   const executeDeleteUsers = async (targetUserIds: string[]) => {
@@ -923,29 +956,44 @@ export function AdminUsers({ canManageUsers = true }: Props) {
     setBulkProcessingAction(targetUserIds.length > 1 ? "DELETE" : null);
     setDeletingUserId(targetUserIds.length == 1 ? targetUserIds[0] : null);
 
-    const { data, error } = await supabase.rpc("admin_delete_users", {
-      _target_user_ids: targetUserIds,
-    });
+    try {
+      let deletedCount: number;
 
-    setBulkProcessingAction(null);
-    setDeletingUserId(null);
+      if (isAwsBackendEnabled()) {
+        deletedCount = await deleteAdminUsersFromApi(targetUserIds);
+      } else {
+        const { data, error } = await supabase.rpc("admin_delete_users", {
+          _target_user_ids: targetUserIds,
+        });
 
-    if (error) {
-      toast.error(error.message);
-      return;
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        deletedCount = data ?? 0;
+      }
+
+      toast.success(
+        deletedCount == 1
+          ? "Usuário removido com sucesso."
+          : `${deletedCount} usuário(s) removido(s) com sucesso.`,
+      );
+
+      setSelectedUserIds((currentSelectedUserIds) =>
+        currentSelectedUserIds.filter((selectedUserId) => !targetUserIds.includes(selectedUserId)),
+      );
+
+      void fetchAdminData();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível remover o usuário administrativo.",
+      );
+    } finally {
+      setBulkProcessingAction(null);
+      setDeletingUserId(null);
     }
-
-    toast.success(
-      data == 1
-        ? "Usuário removido com sucesso."
-        : `${data ?? 0} usuário(s) removido(s) com sucesso.`,
-    );
-
-    setSelectedUserIds((currentSelectedUserIds) =>
-      currentSelectedUserIds.filter((selectedUserId) => !targetUserIds.includes(selectedUserId)),
-    );
-
-    void fetchAdminData();
   };
 
   const handleOpenResetUsersPasswordSetupConfirmation = (targetUserIds: string[]) => {
@@ -1043,13 +1091,18 @@ export function AdminUsers({ canManageUsers = true }: Props) {
 
       setCreatingUser(true);
 
-      const { error } = await supabase.rpc("create_admin_user_with_access", createUserPayload);
+      if (isAwsBackendEnabled()) {
+        await createAdminUserFromApi({
+          name: createUserPayload._name,
+          loginIdentifier: createUserPayload._login_identifier,
+          profileId: createUserPayload._profile_id,
+        });
+      } else {
+        const { error } = await supabase.rpc("create_admin_user_with_access", createUserPayload);
 
-      setCreatingUser(false);
-
-      if (error) {
-        toast.error(error.message);
-        return;
+        if (error) {
+          throw new Error(error.message);
+        }
       }
 
       toast.success(
@@ -1061,8 +1114,9 @@ export function AdminUsers({ canManageUsers = true }: Props) {
       setNewUserAccessValue(profiles[0]?.profile_id ?? "");
       void fetchAdminData();
     } catch (error) {
-      setCreatingUser(false);
       toast.error(error instanceof Error ? error.message : "Não foi possível criar o usuário.");
+    } finally {
+      setCreatingUser(false);
     }
   };
 

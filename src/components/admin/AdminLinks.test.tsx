@@ -9,12 +9,26 @@ import type { Championship, PublicLinkItem, PublicLinkSection } from "@/lib/type
 const {
   refetchMock,
   rpcMock,
+  isAwsBackendEnabledMock,
+  createPublicLinkItemFromApiMock,
+  createPublicLinkSectionFromApiMock,
+  updatePublicLinkItemFromApiMock,
+  updatePublicLinkSectionFromApiMock,
+  deletePublicLinkItemFromApiMock,
+  deletePublicLinkSectionFromApiMock,
   toastErrorMock,
   toastSuccessMock,
   publicLinkSectionsState,
 } = vi.hoisted(() => ({
   refetchMock: vi.fn(),
   rpcMock: vi.fn(),
+  isAwsBackendEnabledMock: vi.fn(() => false),
+  createPublicLinkItemFromApiMock: vi.fn(),
+  createPublicLinkSectionFromApiMock: vi.fn(),
+  updatePublicLinkItemFromApiMock: vi.fn(),
+  updatePublicLinkSectionFromApiMock: vi.fn(),
+  deletePublicLinkItemFromApiMock: vi.fn(),
+  deletePublicLinkSectionFromApiMock: vi.fn(),
   toastErrorMock: vi.fn(),
   toastSuccessMock: vi.fn(),
   publicLinkSectionsState: {
@@ -35,6 +49,19 @@ vi.mock("@/hooks/usePublicLinkSections", () => ({
     loading: false,
     refetch: refetchMock,
   }),
+}));
+
+vi.mock("@/config/environment", () => ({
+  isAwsBackendEnabled: isAwsBackendEnabledMock,
+}));
+
+vi.mock("@/integrations/laje-api/public-content", () => ({
+  createPublicLinkItemFromApi: createPublicLinkItemFromApiMock,
+  createPublicLinkSectionFromApi: createPublicLinkSectionFromApiMock,
+  updatePublicLinkItemFromApi: updatePublicLinkItemFromApiMock,
+  updatePublicLinkSectionFromApi: updatePublicLinkSectionFromApiMock,
+  deletePublicLinkItemFromApi: deletePublicLinkItemFromApiMock,
+  deletePublicLinkSectionFromApi: deletePublicLinkSectionFromApiMock,
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -117,7 +144,7 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 
 const championships: Championship[] = [
   {
-    id: "championship-1",
+    id: "550e8400-e29b-41d4-a716-446655440000",
     code: ChampionshipCode.CLV,
     name: "Copa Laje de Verão",
     status: ChampionshipStatus.FINISHED,
@@ -160,6 +187,14 @@ describe("AdminLinks", () => {
   beforeEach(() => {
     publicLinkSectionsState.current = [buildSection()];
     rpcMock.mockReset();
+    isAwsBackendEnabledMock.mockReset();
+    isAwsBackendEnabledMock.mockReturnValue(false);
+    createPublicLinkItemFromApiMock.mockReset();
+    createPublicLinkSectionFromApiMock.mockReset();
+    updatePublicLinkItemFromApiMock.mockReset();
+    updatePublicLinkSectionFromApiMock.mockReset();
+    deletePublicLinkItemFromApiMock.mockReset();
+    deletePublicLinkSectionFromApiMock.mockReset();
     refetchMock.mockReset();
     toastErrorMock.mockReset();
     toastSuccessMock.mockReset();
@@ -198,6 +233,94 @@ describe("AdminLinks", () => {
 
     expect(toastErrorMock).toHaveBeenCalledWith("Preencha campeonato e ano em todos os filtros do link.");
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("cria link global pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    createPublicLinkItemFromApiMock.mockResolvedValue(buildItem());
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar link na seção Fotos" }));
+    fireEvent.change(screen.getByLabelText("Nome de exibição"), {
+      target: { value: "Fotos da final" },
+    });
+    fireEvent.change(screen.getByLabelText("URL"), {
+      target: { value: "https://example.com/final" },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
+    });
+
+    expect(createPublicLinkItemFromApiMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionId: "section-1",
+        displayName: "Fotos da final",
+        url: "https://example.com/final",
+        filterMode: PublicLinkFilterMode.GLOBAL,
+        filters: [],
+      }),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("cria link vinculado a campeonato e ano pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    createPublicLinkItemFromApiMock.mockResolvedValue(buildItem());
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar link na seção Fotos" }));
+    fireEvent.change(screen.getByLabelText("Nome de exibição"), {
+      target: { value: "Fotos da final" },
+    });
+    fireEvent.change(screen.getByLabelText("URL"), {
+      target: { value: "https://example.com/final" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Vincular campeonato e ano" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copa Laje de Verão" }));
+    fireEvent.change(screen.getByPlaceholderText("2026"), {
+      target: { value: "2026" },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
+    });
+
+    expect(createPublicLinkItemFromApiMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filterMode: PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR,
+        filters: [
+          {
+            championshipId: "550e8400-e29b-41d4-a716-446655440000",
+            seasonYear: 2026,
+          },
+        ],
+      }),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("exibe a falha da API sem deixar a criação do link rejeitada", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    createPublicLinkItemFromApiMock.mockRejectedValue(new Error("API indisponível."));
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar link na seção Fotos" }));
+    fireEvent.change(screen.getByLabelText("Nome de exibição"), {
+      target: { value: "Fotos da final" },
+    });
+    fireEvent.change(screen.getByLabelText("URL"), {
+      target: { value: "https://example.com/final" },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith("API indisponível.");
   });
 
   it("bloqueia exclusão de seção que ainda possui links dependentes", () => {
@@ -250,6 +373,55 @@ describe("AdminLinks", () => {
     });
 
     expect(rpcMock).toHaveBeenCalledWith("upsert_public_link_section", expect.objectContaining({ _sort_order: 2 }));
+  });
+
+  it("cria seção pela laje-api no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar seção" }));
+    fireEvent.change(screen.getByLabelText("Nome da seção"), {
+      target: { value: "Regulamentos" },
+    });
+
+    const createSectionButtons = screen.getAllByRole("button", { name: "Criar seção" });
+    await act(async () => {
+      fireEvent.click(createSectionButtons[createSectionButtons.length - 1]!);
+    });
+
+    expect(createPublicLinkSectionFromApiMock).toHaveBeenCalledWith({
+      name: "Regulamentos",
+      description: null,
+      sortOrder: 2,
+      isActive: true,
+    });
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(refetchMock).toHaveBeenCalledTimes(1);
+    expect(toastSuccessMock).toHaveBeenCalledWith("Seção criada.");
+  });
+
+  it("exibe falhas da laje-api ao salvar uma seção", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    createPublicLinkSectionFromApiMock.mockRejectedValue(
+      new Error("Permissão insuficiente."),
+    );
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar seção" }));
+    fireEvent.change(screen.getByLabelText("Nome da seção"), {
+      target: { value: "Regulamentos" },
+    });
+
+    const createSectionButtons = screen.getAllByRole("button", { name: "Criar seção" });
+    await act(async () => {
+      fireEvent.click(createSectionButtons[createSectionButtons.length - 1]!);
+    });
+
+    expect(toastErrorMock).toHaveBeenCalledWith("Permissão insuficiente.");
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Criar seção" })).toBeInTheDocument();
   });
 
   it("salva link com ordem selecionada pelo select", async () => {

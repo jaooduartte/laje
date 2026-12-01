@@ -1,15 +1,43 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const supabaseFrom = vi.hoisted(() => vi.fn());
+
+vi.mock("@/config/environment", () => ({
+  frontendEnvironment: {
+    backendProvider: "aws",
+    apiUrl: "https://api.example.com/api/v1",
+  },
+  isAwsBackendEnabled: () => true,
+  isSupabaseBackendEnabled: () => false,
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { from: supabaseFrom },
+}));
+
 import { AdminTeams } from "@/components/admin/AdminTeams";
 import { TeamDivision } from "@/lib/enums";
 import type { Team } from "@/lib/types";
+
+const fetchMock = vi.fn();
 
 vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  DropdownMenuItem: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
+  DropdownMenuItem: ({
+    children,
+    onSelect,
+  }: {
+    children: ReactNode;
+    onSelect?: () => void;
+  }) => (
+    <button type="button" onClick={onSelect}>
+      {children}
+    </button>
+  ),
 }));
 
 vi.mock("@/components/ui/select", async () => {
@@ -89,5 +117,151 @@ describe("AdminTeams", () => {
 
     expect(inactiveCard).toHaveClass("opacity-70");
     expect(activeCard).not.toHaveClass("opacity-70");
+  });
+});
+
+describe("AdminTeams AWS creation", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    supabaseFrom.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("creates a team through laje-api with a city outside the former options", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: "5fc1e02d-2920-4e9b-b7f8-48e1c95febf3",
+            name: "Atlética Exemplo",
+            city: "Curitiba",
+            division: TeamDivision.DIVISAO_ACESSO,
+            isActive: true,
+            createdAt: "2026-12-01T12:00:00.000Z",
+          },
+        }),
+        { status: 201, headers: { "content-type": "application/json" } },
+      ),
+    );
+    const onRefetch = vi.fn();
+
+    render(<AdminTeams teams={[]} onRefetch={onRefetch} />);
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+    fireEvent.change(screen.getByPlaceholderText("Nome da atlética"), {
+      target: { value: "Atlética Exemplo" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Cidade"), {
+      target: { value: "Curitiba" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.com/api/v1/teams");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      name: "Atlética Exemplo",
+      city: "Curitiba",
+      division: TeamDivision.DIVISAO_ACESSO,
+    });
+    expect(supabaseFrom).not.toHaveBeenCalled();
+    expect(onRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the create form usable when the AWS API returns an error", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: "PERMISSION_DENIED", message: "Permissão insuficiente." },
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(<AdminTeams teams={[]} onRefetch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+    fireEvent.change(screen.getByPlaceholderText("Nome da atlética"), {
+      target: { value: "Atlética Exemplo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+
+    const submitButton = screen.getByRole("button", { name: "Criar atlética" });
+    await waitFor(() => expect(submitButton).toBeEnabled());
+    expect(supabaseFrom).not.toHaveBeenCalled();
+  });
+
+  it("updates a team's division through laje-api", async () => {
+    const team = buildTeam({ id: "team-aws", name: "Atlética Exemplo" });
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: team.id,
+            name: team.name,
+            city: team.city,
+            division: TeamDivision.DIVISAO_ACESSO,
+            isActive: true,
+            createdAt: "2026-12-01T12:00:00.000Z",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    const onRefetch = vi.fn();
+
+    render(<AdminTeams teams={[team]} onRefetch={onRefetch} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    const divisionOptions = screen.getAllByRole("button", { name: "Divisão de Acesso" });
+    fireEvent.click(divisionOptions[divisionOptions.length - 1]);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toBe(`https://api.example.com/api/v1/teams/${team.id}`);
+    expect(fetchMock.mock.calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      name: team.name,
+      city: team.city,
+      division: TeamDivision.DIVISAO_ACESSO,
+    });
+    expect(supabaseFrom).not.toHaveBeenCalled();
+    expect(onRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("deactivates a team through laje-api", async () => {
+    const team = buildTeam({ id: "team-aws", name: "Atlética Exemplo" });
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: team.id,
+            name: team.name,
+            city: team.city,
+            division: team.division,
+            isActive: false,
+            createdAt: "2026-12-01T12:00:00.000Z",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    const onRefetch = vi.fn();
+
+    render(<AdminTeams teams={[team]} onRefetch={onRefetch} />);
+    fireEvent.click(screen.getByRole("button", { name: "Inativar" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `https://api.example.com/api/v1/teams/${team.id}/active`,
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ isActive: false });
+    expect(supabaseFrom).not.toHaveBeenCalled();
+    expect(onRefetch).toHaveBeenCalledTimes(1);
   });
 });

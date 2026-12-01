@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { isAwsBackendEnabled } from "@/config/environment";
+import {
+  createAwsTeam,
+  updateAwsTeam,
+  updateAwsTeamActiveStatus,
+} from "@/integrations/laje-api/teams";
 import type { Team } from "@/lib/types";
 import { AppBadgeTone, TeamDivision, TeamDivisionSelection } from "@/lib/enums";
 import { Button } from "@/components/ui/button";
@@ -200,26 +206,41 @@ export function AdminTeams({
       return;
     }
 
-    setCreatingTeam(true);
-
-    const { error } = await supabase.from("teams").insert({
-      name: name.trim(),
-      city,
-      division,
-      is_active: true,
-    });
-
-    setCreatingTeam(false);
-
-    if (error) {
-      toast.error(error.message);
+    if (!city.trim()) {
+      toast.error("Informe a cidade da atlética.");
       return;
     }
 
-    toast.success("Atlética criada!");
-    setShowCreateTeamModal(false);
-    resetCreateTeamForm();
-    onRefetch();
+    setCreatingTeam(true);
+    try {
+      if (isAwsBackendEnabled()) {
+        await createAwsTeam({
+          name: name.trim(),
+          city: city.trim(),
+          division,
+        });
+      } else {
+        const { error } = await supabase.from("teams").insert({
+          name: name.trim(),
+          city: city.trim(),
+          division,
+          is_active: true,
+        });
+
+        if (error) {
+          throw error;
+        }
+      }
+
+      toast.success("Atlética criada!");
+      setShowCreateTeamModal(false);
+      resetCreateTeamForm();
+      onRefetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar a atlética.");
+    } finally {
+      setCreatingTeam(false);
+    }
   };
 
   const handleDelete = async (teamId: string) => {
@@ -259,26 +280,34 @@ export function AdminTeams({
       return;
     }
 
+    const nextIsActive = team.is_active == false;
     setTogglingTeamId(team.id);
 
-    const { error } = await supabase
-      .from("teams")
-      .update({
-        is_active: !team.is_active,
-      })
-      .eq("id", team.id);
+    try {
+      if (isAwsBackendEnabled()) {
+        await updateAwsTeamActiveStatus(team.id, nextIsActive);
+      } else {
+        const { error } = await supabase
+          .from("teams")
+          .update({ is_active: nextIsActive })
+          .eq("id", team.id);
 
-    setTogglingTeamId(null);
+        if (error) {
+          throw new Error(error.message);
+        }
+      }
 
-    if (error) {
-      toast.error(error.message);
-      return;
+      toast.success(nextIsActive ? "Atlética reativada." : "Atlética inativada.");
+      onRefetch();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível atualizar o status da atlética.",
+      );
+    } finally {
+      setTogglingTeamId(null);
     }
-
-    toast.success(
-      team.is_active ? "Atlética inativada." : "Atlética reativada.",
-    );
-    onRefetch();
   };
 
   const handleSaveTeam = async () => {
@@ -298,26 +327,40 @@ export function AdminTeams({
     }
 
     setSavingTeam(true);
+    try {
+      if (isAwsBackendEnabled()) {
+        await updateAwsTeam(editingTeamId, {
+          name: normalizedTeamName,
+          city: editingTeamCity.trim(),
+          division: editingTeamDivision,
+        });
+      } else {
+        const { error } = await supabase
+          .from("teams")
+          .update({
+            name: normalizedTeamName,
+            city: editingTeamCity,
+            division: editingTeamDivision,
+          })
+          .eq("id", editingTeamId);
 
-    const { error } = await supabase
-      .from("teams")
-      .update({
-        name: normalizedTeamName,
-        city: editingTeamCity,
-        division: editingTeamDivision,
-      })
-      .eq("id", editingTeamId);
+        if (error) {
+          throw new Error(error.message);
+        }
+      }
 
-    setSavingTeam(false);
-
-    if (error) {
-      toast.error(error.message);
-      return;
+      toast.success("Atlética atualizada.");
+      handleCloseEditTeamModal();
+      onRefetch();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível atualizar a atlética.",
+      );
+    } finally {
+      setSavingTeam(false);
     }
-
-    toast.success("Atlética atualizada.");
-    handleCloseEditTeamModal();
-    onRefetch();
   };
 
   return (
@@ -527,18 +570,13 @@ export function AdminTeams({
               autoComplete="off"
             />
 
-            <Select value={city} onValueChange={setCity}>
-              <SelectTrigger className="app-input-field">
-                <SelectValue placeholder="Cidade" />
-              </SelectTrigger>
-              <SelectContent>
-                {TEAM_CITY_OPTIONS.map((cityOption) => (
-                  <SelectItem key={cityOption} value={cityOption}>
-                    {cityOption}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input
+              placeholder="Cidade"
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              className="app-input-field"
+              autoComplete="address-level2"
+            />
 
             <Select
               value={resolveTeamDivisionSelection(division)}

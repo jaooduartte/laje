@@ -1,12 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeMode } from "@/lib/enums";
-import { AutomaticThemeProvider, useAutomaticThemeContext } from "@/components/theme/AutomaticThemeProvider";
+import {
+  AutomaticThemeProvider,
+  useAutomaticThemeContext,
+} from "@/components/theme/AutomaticThemeProvider";
 
-const { mockGetSession, mockOnAuthStateChange, mockRpc } = vi.hoisted(() => ({
+const {
+  mockGetSession,
+  mockOnAuthStateChange,
+  mockRpc,
+  mockUseAuth,
+  mockGetDedicatedCurrentAdminAccount,
+} = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
   mockOnAuthStateChange: vi.fn(),
   mockRpc: vi.fn(),
+  mockUseAuth: vi.fn(),
+  mockGetDedicatedCurrentAdminAccount: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -19,7 +30,16 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/hooks/useAuth", () => ({
+  useAuth: mockUseAuth,
+}));
+
+vi.mock("@/integrations/laje-api/auth", () => ({
+  getDedicatedCurrentAdminAccount: mockGetDedicatedCurrentAdminAccount,
+}));
+
 function configureSupabaseMock() {
+  mockUseAuth.mockReturnValue({ authSource: "supabase", accessToken: null, user: null });
   mockGetSession.mockResolvedValue({ data: { session: null } });
   mockOnAuthStateChange.mockReturnValue({
     data: {
@@ -29,6 +49,7 @@ function configureSupabaseMock() {
     },
   });
   mockRpc.mockResolvedValue({ data: null, error: null });
+  mockGetDedicatedCurrentAdminAccount.mockReset();
 }
 
 function emitAuthStateChange(hasAuthenticatedUser: boolean) {
@@ -124,5 +145,26 @@ describe("AutomaticThemeProvider", () => {
     });
 
     expect(mockRpc).toHaveBeenCalledWith("get_current_user_theme_mode_preference");
+  });
+
+  it("loads the authenticated user's theme preference from laje-api", async () => {
+    mockUseAuth.mockReturnValue({
+      authSource: "laje-api",
+      accessToken: "access-token",
+      user: { id: "admin-user-id", email: null },
+    });
+    mockGetDedicatedCurrentAdminAccount.mockResolvedValue({
+      themeModePreference: ThemeMode.DARK,
+    });
+
+    await renderProvider();
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockGetDedicatedCurrentAdminAccount).toHaveBeenCalledWith("access-token");
+    expect(screen.getByTestId("preferred-theme-mode-value")).toHaveTextContent(ThemeMode.DARK);
+    expect(screen.getByTestId("theme-mode-value")).toHaveTextContent(ThemeMode.DARK);
   });
 });

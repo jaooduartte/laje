@@ -10,11 +10,30 @@ import {
 } from "@/lib/enums";
 import type { Championship, ChampionshipSport, Sport } from "@/lib/types";
 
-const { championshipSportsUpdateMock, sportsUpdateMock, rpcMock } = vi.hoisted(() => ({
+const {
+  championshipSportsUpdateMock,
+  sportsUpdateMock,
+  rpcMock,
+  isAwsBackendEnabledMock,
+  updateBracketLocationSportPrioritiesMock,
+  updateAwsEstimatedStartTimeOnCardsMock,
+  updateAwsSportDefaultMatchDurationMock,
+  updateAwsWalkoverConfigurationMock,
+} = vi.hoisted(() => ({
   championshipSportsUpdateMock: vi.fn(),
   sportsUpdateMock: vi.fn(),
   rpcMock: vi.fn(),
+  isAwsBackendEnabledMock: vi.fn(() => false),
+  updateBracketLocationSportPrioritiesMock: vi.fn(),
+  updateAwsEstimatedStartTimeOnCardsMock: vi.fn(),
+  updateAwsSportDefaultMatchDurationMock: vi.fn(),
+  updateAwsWalkoverConfigurationMock: vi.fn(),
 }));
+
+vi.mock("@/config/environment", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/config/environment")>();
+  return { ...actual, isAwsBackendEnabled: isAwsBackendEnabledMock };
+});
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -38,7 +57,17 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 vi.mock("@/domain/championship-brackets/championshipBracket.repository", () => ({
-  updateBracketLocationSportPriorities: vi.fn(),
+  updateBracketLocationSportPriorities: (...args: unknown[]) =>
+    updateBracketLocationSportPrioritiesMock(...args),
+}));
+
+vi.mock("@/integrations/laje-api/sports-admin", () => ({
+  updateAwsEstimatedStartTimeOnCards: (...args: unknown[]) =>
+    updateAwsEstimatedStartTimeOnCardsMock(...args),
+  updateAwsSportDefaultMatchDuration: (...args: unknown[]) =>
+    updateAwsSportDefaultMatchDurationMock(...args),
+  updateAwsWalkoverConfiguration: (...args: unknown[]) =>
+    updateAwsWalkoverConfigurationMock(...args),
 }));
 
 describe("AdminSports", () => {
@@ -88,6 +117,18 @@ describe("AdminSports", () => {
     championshipSportsUpdateMock.mockReset();
     sportsUpdateMock.mockReset();
     rpcMock.mockReset();
+    isAwsBackendEnabledMock.mockReturnValue(false);
+    updateBracketLocationSportPrioritiesMock.mockReset();
+    updateBracketLocationSportPrioritiesMock.mockResolvedValue({ error: null });
+    updateAwsEstimatedStartTimeOnCardsMock.mockReset();
+    updateAwsEstimatedStartTimeOnCardsMock.mockResolvedValue({ error: null });
+    updateAwsSportDefaultMatchDurationMock.mockReset();
+    updateAwsSportDefaultMatchDurationMock.mockResolvedValue({ error: null });
+    updateAwsWalkoverConfigurationMock.mockReset();
+    updateAwsWalkoverConfigurationMock.mockResolvedValue({
+      data: { updated_matches_count: 0 },
+      error: null,
+    });
     championshipSportsUpdateMock.mockReturnValue({
       eq: vi.fn().mockResolvedValue({ error: null }),
     });
@@ -449,6 +490,35 @@ describe("AdminSports", () => {
     });
   });
 
+  it("salva o horário estimado dos cards pela API AWS e atualiza as modalidades", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    const onRefetchSports = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <AdminSports
+        sports={sports}
+        championshipSports={championshipSports}
+        selectedChampionship={championship}
+        onRefetchSports={onRefetchSports}
+      />,
+    );
+
+    const estimatedStartTimeOptions = within(
+      screen.getByText("Horário estimado nos cards").closest(".app-card-muted")!,
+    );
+    fireEvent.click(estimatedStartTimeOptions.getByRole("radio", { name: "Não" }));
+
+    await waitFor(() => {
+      expect(updateAwsEstimatedStartTimeOnCardsMock).toHaveBeenCalledWith(
+        "championship-sport-1",
+        false,
+      );
+      expect(onRefetchSports).toHaveBeenCalledTimes(1);
+    });
+
+    expect(championshipSportsUpdateMock).not.toHaveBeenCalled();
+  });
+
   it("persiste as opções de premiação da modalidade", async () => {
     render(
       <AdminSports
@@ -590,6 +660,40 @@ describe("AdminSports", () => {
     });
   });
 
+  it("salva a pontuação máxima de W.O. pela API AWS sem chamar o Supabase", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    updateAwsWalkoverConfigurationMock.mockResolvedValueOnce({
+      data: { updated_matches_count: 2 },
+      error: null,
+    });
+
+    render(
+      <AdminSports
+        sports={sports}
+        championshipSports={championshipSports}
+        selectedChampionship={championship}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Pontuação máxima (W.O.)" }), {
+      target: { value: "4" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Salvar" })[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar sem atualizar jogos" }));
+
+    await waitFor(() => {
+      expect(updateAwsWalkoverConfigurationMock).toHaveBeenCalledWith({
+        championshipSportId: "championship-sport-1",
+        seasonYear: 2026,
+        walkoverWinnerPoints: 4,
+        walkoverWinnerSetCount: null,
+        updateFinishedWalkovers: false,
+      });
+    });
+
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
   it("mantém a duração salva visível e refaz as modalidades após salvar", async () => {
     const onRefetchSports = vi.fn().mockResolvedValue(undefined);
     const onRefetchMatches = vi.fn().mockResolvedValue(undefined);
@@ -630,5 +734,53 @@ describe("AdminSports", () => {
     await waitFor(() => {
       expect(durationSaveButton).toBeDisabled();
     });
+  });
+
+  it("salva a duração pela API AWS e redistribui a agenda da edição", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    const onRefetchSports = vi.fn().mockResolvedValue(undefined);
+    const onRefetchMatches = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <AdminSports
+        sports={sports}
+        championshipSports={championshipSports}
+        selectedChampionship={championship}
+        bracketEditionId="edition-1"
+        onRefetchSports={onRefetchSports}
+        onRefetchMatches={onRefetchMatches}
+      />,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("40"), { target: { value: "45" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Salvar" })[0]!);
+
+    await waitFor(() => {
+      expect(updateAwsSportDefaultMatchDurationMock).toHaveBeenCalledWith("sport-1", 45);
+      expect(updateBracketLocationSportPrioritiesMock).toHaveBeenCalledWith("edition-1", []);
+      expect(onRefetchSports).toHaveBeenCalledTimes(1);
+      expect(onRefetchMatches).toHaveBeenCalledWith({ showFetching: true });
+    });
+
+    expect(sportsUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("não salva duração fracionada", async () => {
+    render(
+      <AdminSports
+        sports={sports}
+        championshipSports={championshipSports}
+        selectedChampionship={championship}
+      />,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("40"), { target: { value: "45.5" } });
+
+    const durationSaveButton = screen.getAllByRole("button", { name: "Salvar" })[0]!;
+    expect(durationSaveButton).toBeDisabled();
+    fireEvent.click(durationSaveButton);
+
+    expect(sportsUpdateMock).not.toHaveBeenCalled();
+    expect(updateAwsSportDefaultMatchDurationMock).not.toHaveBeenCalled();
   });
 });

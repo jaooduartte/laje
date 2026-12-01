@@ -2,7 +2,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { AdminListSkeleton } from "@/components/skeletons/AdminListSkeleton";
 import { toast } from "sonner";
+import { isAwsBackendEnabled } from "@/config/environment";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  updateAwsEstimatedStartTimeOnCards,
+  updateAwsSportDefaultMatchDuration,
+  updateAwsWalkoverConfiguration,
+} from "@/integrations/laje-api/sports-admin";
 import { updateBracketLocationSportPriorities } from "@/domain/championship-brackets/championshipBracket.repository";
 import { resolveInterlajeClassificationPolicySections } from "@/domain/interlaje/interlajeOverallStandings.repository";
 import type { Championship, ChampionshipSport, Sport } from "@/lib/types";
@@ -83,9 +89,9 @@ function normalizePositiveIntegerDraftValue(value: string): number | null {
     return null;
   }
 
-  const parsedValue = Number.parseInt(trimmedValue, 10);
+  const parsedValue = Number(trimmedValue);
 
-  if (Number.isNaN(parsedValue) || parsedValue <= 0) {
+  if (!Number.isInteger(parsedValue) || parsedValue <= 0) {
     return null;
   }
 
@@ -294,12 +300,17 @@ export function AdminSports({
       [championshipSport.sport_id]: shouldShowEstimatedStartTimeOnCards,
     }));
 
-    const { error } = await supabase
-      .from("championship_sports")
-      .update({
-        show_estimated_start_time_on_cards: shouldShowEstimatedStartTimeOnCards,
-      })
-      .eq("id", championshipSport.id);
+    const { error } = isAwsBackendEnabled()
+      ? await updateAwsEstimatedStartTimeOnCards(
+          championshipSport.id,
+          shouldShowEstimatedStartTimeOnCards,
+        )
+      : await supabase
+          .from("championship_sports")
+          .update({
+            show_estimated_start_time_on_cards: shouldShowEstimatedStartTimeOnCards,
+          })
+          .eq("id", championshipSport.id);
 
     setSavingSportIdById((currentSavingSportIdById) => ({
       ...currentSavingSportIdById,
@@ -315,6 +326,7 @@ export function AdminSports({
       return;
     }
 
+    await onRefetchSports?.();
     toast.success("Configuração de horário estimado atualizada.");
   };
 
@@ -328,9 +340,11 @@ export function AdminSports({
     }
 
     const draftValue = walkoverDraftBySportId[sportId] ?? "";
-    const parsedValue = draftValue.trim() === "" ? null : Number.parseInt(draftValue, 10);
+    const trimmedDraftValue = draftValue.trim();
+    const parsedValue =
+      trimmedDraftValue === "" ? null : normalizePositiveIntegerDraftValue(trimmedDraftValue);
 
-    if (parsedValue !== null && (isNaN(parsedValue) || parsedValue <= 0)) {
+    if (trimmedDraftValue !== "" && parsedValue == null) {
       toast.error("Informe um número inteiro positivo ou deixe vazio para desabilitar o W.O.");
       return;
     }
@@ -366,13 +380,21 @@ export function AdminSports({
       [championshipSport.id]: true,
     }));
 
-    const { data, error } = await supabase.rpc("save_championship_sport_walkover_configuration", {
-      _championship_sport_id: championshipSport.id,
-      _season_year: selectedChampionship.current_season_year,
-      _walkover_winner_points: winnerPoints,
-      _walkover_winner_set_count: isSetRule ? winnerSetCount : null,
-      _update_finished_walkovers: shouldUpdateFinishedWalkovers,
-    });
+    const { data, error } = isAwsBackendEnabled()
+      ? await updateAwsWalkoverConfiguration({
+          championshipSportId: championshipSport.id,
+          seasonYear: selectedChampionship.current_season_year,
+          walkoverWinnerPoints: winnerPoints,
+          walkoverWinnerSetCount: isSetRule ? winnerSetCount : null,
+          updateFinishedWalkovers: shouldUpdateFinishedWalkovers,
+        })
+      : await supabase.rpc("save_championship_sport_walkover_configuration", {
+          _championship_sport_id: championshipSport.id,
+          _season_year: selectedChampionship.current_season_year,
+          _walkover_winner_points: winnerPoints,
+          _walkover_winner_set_count: isSetRule ? winnerSetCount : null,
+          _update_finished_walkovers: shouldUpdateFinishedWalkovers,
+        });
 
     setSavingSportIdById((current) => ({
       ...current,
@@ -436,20 +458,22 @@ export function AdminSports({
     }
 
     const draftValue = durationDraftBySportId[sport.id] ?? "";
-    const parsedValue = parseInt(draftValue, 10);
+    const parsedValue = normalizePositiveIntegerDraftValue(draftValue);
     const savingKey = championshipSport?.id ?? sport.id;
 
-    if (draftValue.trim() == "" || Number.isNaN(parsedValue) || parsedValue <= 0) {
+    if (parsedValue == null) {
       toast.error("Informe uma duração válida em minutos para a modalidade.");
       return;
     }
 
     setSavingSportIdById((current) => ({ ...current, [savingKey]: true }));
 
-    const { error: updateError } = await supabase
-      .from("sports")
-      .update({ default_match_duration_minutes: parsedValue })
-      .eq("id", sport.id);
+    const { error: updateError } = isAwsBackendEnabled()
+      ? await updateAwsSportDefaultMatchDuration(sport.id, parsedValue)
+      : await supabase
+          .from("sports")
+          .update({ default_match_duration_minutes: parsedValue })
+          .eq("id", sport.id);
 
     if (updateError) {
       setSavingSportIdById((current) => ({ ...current, [savingKey]: false }));
@@ -465,9 +489,9 @@ export function AdminSports({
 
       if (redistributeError) {
         setSavingSportIdById((current) => ({ ...current, [savingKey]: false }));
+        await Promise.all([onRefetchSports?.(), onRefetchMatches?.({ showFetching: true })]);
         toast.error(
-          redistributeError.message ||
-            "A duração foi salva, mas não foi possível recalcular os horários dos jogos.",
+          `A duração foi salva, mas não foi possível recalcular os horários dos jogos: ${redistributeError.message}`,
         );
         return;
       }

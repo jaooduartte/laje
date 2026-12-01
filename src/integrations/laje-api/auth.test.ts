@@ -65,7 +65,11 @@ describe("laje-api auth integration", () => {
             expiresAt: "2026-09-28T19:00:00.000Z",
             user: {
               id: "00000000-0000-0000-0000-000000000001",
+              name: "Admin",
+              loginIdentifier: "admin",
               email: "admin@example.com",
+              passwordStatus: "ACTIVE",
+              themeModePreference: "auto",
               role: "admin",
               profile: {
                 id: "00000000-0000-0000-0000-000000000002",

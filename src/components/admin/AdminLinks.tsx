@@ -12,6 +12,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isAwsBackendEnabled } from "@/config/environment";
+import {
+  createPublicLinkItemFromApi,
+  createPublicLinkSectionFromApi,
+  deletePublicLinkItemFromApi,
+  deletePublicLinkSectionFromApi,
+  updatePublicLinkItemFromApi,
+  updatePublicLinkSectionFromApi,
+  type PublicLinkItemWriteInput,
+  type PublicLinkSectionWriteInput,
+} from "@/integrations/laje-api/public-content";
 import { supabase } from "@/integrations/supabase/client";
 import { usePublicLinkSections } from "@/hooks/usePublicLinkSections";
 import { CHAMPIONSHIP_CODE_LABELS } from "@/lib/championship";
@@ -172,6 +183,35 @@ function resolveDuplicatedName(value: string): string {
   return `${value} (cópia)`;
 }
 
+function resolveErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message.length > 0
+    ? error.message
+    : fallback;
+}
+
+function toApiPublicLinkItemInput(
+  publicLinkItem: PublicLinkItem,
+  overrides: Partial<
+    Pick<PublicLinkItemWriteInput, "sectionId" | "displayName" | "sortOrder">
+  > = {},
+): PublicLinkItemWriteInput {
+  return {
+    sectionId: overrides.sectionId ?? publicLinkItem.section_id,
+    displayName: overrides.displayName ?? publicLinkItem.display_name,
+    url: publicLinkItem.url,
+    sortOrder: overrides.sortOrder ?? publicLinkItem.sort_order,
+    isActive: publicLinkItem.is_active,
+    filterMode: publicLinkItem.filter_mode,
+    filters:
+      publicLinkItem.filter_mode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
+        ? (publicLinkItem.public_link_item_filters ?? []).map((filter) => ({
+            championshipId: filter.championship_id,
+            seasonYear: filter.season_year,
+          }))
+        : [],
+  };
+}
+
 export function AdminLinks({ championships, canManageLinks = false }: Props) {
   const { publicLinkSections, loading, refetch } = usePublicLinkSections({
     includeInactive: true,
@@ -328,42 +368,69 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setDuplicatingSectionId(publicLinkSection.id);
 
     try {
-      const { data, error } = await supabase.rpc("upsert_public_link_section", {
-        _section_id: null,
-        _name: resolveDuplicatedName(publicLinkSection.name),
-        _description: publicLinkSection.description,
-        _sort_order: sortedPublicLinkSections.length + 1,
-        _is_active: publicLinkSection.is_active,
-      });
+      let duplicatedSectionId: string;
 
-      if (error || !data) {
-        toast.error(error?.message ?? "Não foi possível duplicar a seção.");
-        return;
-      }
-
-      for (const publicLinkItem of publicLinkSection.public_link_items ?? []) {
-        const { error: duplicateItemError } = await supabase.rpc(
-          "upsert_public_link_item",
+      if (isAwsBackendEnabled()) {
+        const duplicatedSection = await createPublicLinkSectionFromApi({
+          name: resolveDuplicatedName(publicLinkSection.name),
+          description: publicLinkSection.description,
+          sortOrder: sortedPublicLinkSections.length + 1,
+          isActive: publicLinkSection.is_active,
+        });
+        duplicatedSectionId = duplicatedSection.id;
+      } else {
+        const { data, error } = await supabase.rpc(
+          "upsert_public_link_section",
           {
-            _item_id: null,
-            _section_id: data,
-            _display_name: publicLinkItem.display_name,
-            _url: publicLinkItem.url,
-            _sort_order: publicLinkItem.sort_order,
-            _is_active: publicLinkItem.is_active,
-            _filter_mode: publicLinkItem.filter_mode,
-            _filters: buildItemFiltersPayload(publicLinkItem),
+            _section_id: null,
+            _name: resolveDuplicatedName(publicLinkSection.name),
+            _description: publicLinkSection.description,
+            _sort_order: sortedPublicLinkSections.length + 1,
+            _is_active: publicLinkSection.is_active,
           },
         );
 
-        if (duplicateItemError) {
-          toast.error(duplicateItemError.message);
+        if (error || !data) {
+          toast.error(error?.message ?? "Não foi possível duplicar a seção.");
           return;
+        }
+
+        duplicatedSectionId = data;
+      }
+
+      for (const publicLinkItem of publicLinkSection.public_link_items ?? []) {
+        if (isAwsBackendEnabled()) {
+          await createPublicLinkItemFromApi(
+            toApiPublicLinkItemInput(publicLinkItem, {
+              sectionId: duplicatedSectionId,
+            }),
+          );
+        } else {
+          const { error: duplicateItemError } = await supabase.rpc(
+            "upsert_public_link_item",
+            {
+              _item_id: null,
+              _section_id: duplicatedSectionId,
+              _display_name: publicLinkItem.display_name,
+              _url: publicLinkItem.url,
+              _sort_order: publicLinkItem.sort_order,
+              _is_active: publicLinkItem.is_active,
+              _filter_mode: publicLinkItem.filter_mode,
+              _filters: buildItemFiltersPayload(publicLinkItem),
+            },
+          );
+
+          if (duplicateItemError) {
+            toast.error(duplicateItemError.message);
+            return;
+          }
         }
       }
 
       toast.success("Seção duplicada.");
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível duplicar a seção."));
     } finally {
       setDuplicatingSectionId(null);
     }
@@ -377,24 +444,35 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setDuplicatingItemId(publicLinkItem.id);
 
     try {
-      const { error } = await supabase.rpc("upsert_public_link_item", {
-        _item_id: null,
-        _section_id: publicLinkItem.section_id,
-        _display_name: resolveDuplicatedName(publicLinkItem.display_name),
-        _url: publicLinkItem.url,
-        _sort_order: resolveNextItemSortOrder(publicLinkItem.section_id),
-        _is_active: publicLinkItem.is_active,
-        _filter_mode: publicLinkItem.filter_mode,
-        _filters: buildItemFiltersPayload(publicLinkItem),
-      });
+      if (isAwsBackendEnabled()) {
+        await createPublicLinkItemFromApi(
+          toApiPublicLinkItemInput(publicLinkItem, {
+            displayName: resolveDuplicatedName(publicLinkItem.display_name),
+            sortOrder: resolveNextItemSortOrder(publicLinkItem.section_id),
+          }),
+        );
+      } else {
+        const { error } = await supabase.rpc("upsert_public_link_item", {
+          _item_id: null,
+          _section_id: publicLinkItem.section_id,
+          _display_name: resolveDuplicatedName(publicLinkItem.display_name),
+          _url: publicLinkItem.url,
+          _sort_order: resolveNextItemSortOrder(publicLinkItem.section_id),
+          _is_active: publicLinkItem.is_active,
+          _filter_mode: publicLinkItem.filter_mode,
+          _filters: buildItemFiltersPayload(publicLinkItem),
+        });
 
-      if (error) {
-        toast.error(error.message);
-        return;
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
       }
 
       toast.success("Link duplicado.");
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível duplicar o link."));
     } finally {
       setDuplicatingItemId(null);
     }
@@ -424,39 +502,56 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setMovingItemId(moveItemDialogState.item.id);
 
     try {
-      const { data, error } = await supabase.rpc("upsert_public_link_item", {
-        _item_id: null,
-        _section_id: moveItemDialogState.targetSectionId,
-        _display_name: moveItemDialogState.item.display_name,
-        _url: moveItemDialogState.item.url,
-        _sort_order: resolveNextItemSortOrder(
-          moveItemDialogState.targetSectionId,
-        ),
-        _is_active: moveItemDialogState.item.is_active,
-        _filter_mode: moveItemDialogState.item.filter_mode,
-        _filters: buildItemFiltersPayload(moveItemDialogState.item),
-      });
+      if (isAwsBackendEnabled()) {
+        await updatePublicLinkItemFromApi(
+          moveItemDialogState.item.id,
+          toApiPublicLinkItemInput(moveItemDialogState.item, {
+            sectionId: moveItemDialogState.targetSectionId,
+            sortOrder: resolveNextItemSortOrder(
+              moveItemDialogState.targetSectionId,
+            ),
+          }),
+        );
+      } else {
+        const { data, error } = await supabase.rpc(
+          "upsert_public_link_item",
+          {
+            _item_id: null,
+            _section_id: moveItemDialogState.targetSectionId,
+            _display_name: moveItemDialogState.item.display_name,
+            _url: moveItemDialogState.item.url,
+            _sort_order: resolveNextItemSortOrder(
+              moveItemDialogState.targetSectionId,
+            ),
+            _is_active: moveItemDialogState.item.is_active,
+            _filter_mode: moveItemDialogState.item.filter_mode,
+            _filters: buildItemFiltersPayload(moveItemDialogState.item),
+          },
+        );
 
-      if (error || !data) {
-        toast.error(error?.message ?? "Não foi possível mover o link.");
-        return;
-      }
+        if (error || !data) {
+          toast.error(error?.message ?? "Não foi possível mover o link.");
+          return;
+        }
 
-      const { error: deleteError } = await supabase.rpc(
-        "delete_public_link_item",
-        {
-          _item_id: moveItemDialogState.item.id,
-        },
-      );
+        const { error: deleteError } = await supabase.rpc(
+          "delete_public_link_item",
+          {
+            _item_id: moveItemDialogState.item.id,
+          },
+        );
 
-      if (deleteError) {
-        toast.error(deleteError.message);
-        return;
+        if (deleteError) {
+          toast.error(deleteError.message);
+          return;
+        }
       }
 
       toast.success("Link movido.");
       setMoveItemDialogState(null);
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível mover o link."));
     } finally {
       setMovingItemId(null);
     }
@@ -483,23 +578,40 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setSavingSection(true);
 
     try {
-      const { error } = await supabase.rpc("upsert_public_link_section", {
-        _section_id: sectionDraft.id,
-        _name: normalizedName,
-        _description: sectionDraft.description.trim() || null,
-        _sort_order: parsedSortOrder,
-        _is_active: sectionDraft.isActive,
-      });
+      const sectionInput: PublicLinkSectionWriteInput = {
+        name: normalizedName,
+        description: sectionDraft.description.trim() || null,
+        sortOrder: parsedSortOrder,
+        isActive: sectionDraft.isActive,
+      };
 
-      if (error) {
-        toast.error(error.message);
-        return;
+      if (isAwsBackendEnabled()) {
+        if (sectionDraft.id) {
+          await updatePublicLinkSectionFromApi(sectionDraft.id, sectionInput);
+        } else {
+          await createPublicLinkSectionFromApi(sectionInput);
+        }
+      } else {
+        const { error } = await supabase.rpc("upsert_public_link_section", {
+          _section_id: sectionDraft.id,
+          _name: normalizedName,
+          _description: sectionDraft.description.trim() || null,
+          _sort_order: parsedSortOrder,
+          _is_active: sectionDraft.isActive,
+        });
+
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
       }
 
       toast.success(sectionDraft.id ? "Seção atualizada." : "Seção criada.");
       setIsSectionDialogOpen(false);
       setSectionDraft(resolveEmptySectionDraft());
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível salvar a seção."));
     } finally {
       setSavingSection(false);
     }
@@ -559,32 +671,58 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setSavingItem(true);
 
     try {
-      const { error } = await supabase.rpc("upsert_public_link_item", {
-        _item_id: itemDraft.id,
-        _section_id: itemDraft.sectionId,
-        _display_name: normalizedDisplayName,
-        _url: normalizedUrl,
-        _sort_order: parsedSortOrder,
-        _is_active: itemDraft.isActive,
-        _filter_mode: itemDraft.filterMode,
-        _filters:
-          itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
-            ? normalizedFilters.map((filter) => ({
-                championship_id: filter.championship_id,
-                season_year: Number.parseInt(filter.season_year, 10),
-              }))
-            : [],
-      });
+      if (isAwsBackendEnabled()) {
+        const itemInput: PublicLinkItemWriteInput = {
+          sectionId: itemDraft.sectionId,
+          displayName: normalizedDisplayName,
+          url: normalizedUrl,
+          sortOrder: parsedSortOrder,
+          isActive: itemDraft.isActive,
+          filterMode: itemDraft.filterMode,
+          filters:
+            itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
+              ? normalizedFilters.map((filter) => ({
+                  championshipId: filter.championship_id,
+                  seasonYear: Number.parseInt(filter.season_year, 10),
+                }))
+              : [],
+        };
 
-      if (error) {
-        toast.error(error.message);
-        return;
+        if (itemDraft.id) {
+          await updatePublicLinkItemFromApi(itemDraft.id, itemInput);
+        } else {
+          await createPublicLinkItemFromApi(itemInput);
+        }
+      } else {
+        const { error } = await supabase.rpc("upsert_public_link_item", {
+          _item_id: itemDraft.id,
+          _section_id: itemDraft.sectionId,
+          _display_name: normalizedDisplayName,
+          _url: normalizedUrl,
+          _sort_order: parsedSortOrder,
+          _is_active: itemDraft.isActive,
+          _filter_mode: itemDraft.filterMode,
+          _filters:
+            itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
+              ? normalizedFilters.map((filter) => ({
+                  championship_id: filter.championship_id,
+                  season_year: Number.parseInt(filter.season_year, 10),
+                }))
+              : [],
+        });
+
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
       }
 
       toast.success(itemDraft.id ? "Link atualizado." : "Link criado.");
       setIsItemDialogOpen(false);
       setItemDraft(null);
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível salvar o link."));
     } finally {
       setSavingItem(false);
     }
@@ -604,18 +742,24 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setDeletingSectionId(pendingDeleteSection.id);
 
     try {
-      const { error } = await supabase.rpc("delete_public_link_section", {
-        _section_id: pendingDeleteSection.id,
-      });
+      if (isAwsBackendEnabled()) {
+        await deletePublicLinkSectionFromApi(pendingDeleteSection.id);
+      } else {
+        const { error } = await supabase.rpc("delete_public_link_section", {
+          _section_id: pendingDeleteSection.id,
+        });
 
-      if (error) {
-        toast.error(error.message);
-        return;
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
       }
 
       toast.success("Seção excluída.");
       setPendingDeleteSection(null);
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível excluir a seção."));
     } finally {
       setDeletingSectionId(null);
     }
@@ -629,18 +773,24 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setDeletingItemId(pendingDeleteItem.id);
 
     try {
-      const { error } = await supabase.rpc("delete_public_link_item", {
-        _item_id: pendingDeleteItem.id,
-      });
+      if (isAwsBackendEnabled()) {
+        await deletePublicLinkItemFromApi(pendingDeleteItem.id);
+      } else {
+        const { error } = await supabase.rpc("delete_public_link_item", {
+          _item_id: pendingDeleteItem.id,
+        });
 
-      if (error) {
-        toast.error(error.message);
-        return;
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
       }
 
       toast.success("Link excluído.");
       setPendingDeleteItem(null);
       await refetch();
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Não foi possível excluir o link."));
     } finally {
       setDeletingItemId(null);
     }
