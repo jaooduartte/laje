@@ -1,13 +1,6 @@
 import { useMemo, useState } from "react";
 import { AdminListSkeleton } from "@/components/skeletons/AdminListSkeleton";
-import {
-  Loader2,
-  MoreVertical,
-  Pencil,
-  Plus,
-  Power,
-  Trash2,
-} from "lucide-react";
+import { Loader2, MoreVertical, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { isAwsBackendEnabled } from "@/config/environment";
@@ -64,17 +57,13 @@ const INACTIVE_TEAMS_STATUS_FILTER = "INACTIVE_TEAMS_STATUS_FILTER";
 
 function resolveTeamDivisionLabel(division: TeamDivision | null): string {
   if (!division) {
-    return TEAM_DIVISION_SELECTION_LABELS[
-      TeamDivisionSelection.WITHOUT_DIVISION
-    ];
+    return TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.WITHOUT_DIVISION];
   }
 
   return TEAM_DIVISION_LABELS[division];
 }
 
-function resolveTeamDivisionBadgeTone(
-  division: TeamDivision | null,
-): AppBadgeTone {
+function resolveTeamDivisionBadgeTone(division: TeamDivision | null): AppBadgeTone {
   if (!division) {
     return AppBadgeTone.AMBER;
   }
@@ -82,9 +71,7 @@ function resolveTeamDivisionBadgeTone(
   return TEAM_DIVISION_BADGE_TONES[division];
 }
 
-function resolveTeamDivisionSelection(
-  division: TeamDivision | null,
-): TeamDivisionSelection {
+function resolveTeamDivisionSelection(division: TeamDivision | null): TeamDivisionSelection {
   if (!division) {
     return TeamDivisionSelection.WITHOUT_DIVISION;
   }
@@ -94,9 +81,7 @@ function resolveTeamDivisionSelection(
     : TeamDivisionSelection.DIVISAO_ACESSO;
 }
 
-function resolveTeamDivisionBySelection(
-  selection: TeamDivisionSelection,
-): TeamDivision | null {
+function resolveTeamDivisionBySelection(selection: TeamDivisionSelection): TeamDivision | null {
   if (selection == TeamDivisionSelection.WITHOUT_DIVISION) {
     return null;
   }
@@ -108,31 +93,21 @@ function resolveTeamDivisionBySelection(
   return TeamDivision.DIVISAO_ACESSO;
 }
 
-export function AdminTeams({
-  teams,
-  isLoading = false,
-  onRefetch,
-  canManageTeams = true,
-}: Props) {
+export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams = true }: Props) {
   const [name, setName] = useState("");
   const [city, setCity] = useState("Joinville");
-  const [division, setDivision] = useState<TeamDivision | null>(
-    TeamDivision.DIVISAO_ACESSO,
-  );
+  const [division, setDivision] = useState<TeamDivision | null>(TeamDivision.DIVISAO_ACESSO);
   const [teamSearch, setTeamSearch] = useState("");
-  const [divisionFilter, setDivisionFilter] = useState<string>(
-    ALL_TEAMS_DIVISION_FILTER,
-  );
-  const [statusFilter, setStatusFilter] = useState<string>(
-    ACTIVE_TEAMS_STATUS_FILTER,
-  );
+  const [divisionFilter, setDivisionFilter] = useState<string>(ALL_TEAMS_DIVISION_FILTER);
+  const [statusFilter, setStatusFilter] = useState<string>(ACTIVE_TEAMS_STATUS_FILTER);
   const [showCreateTeamModal, setShowCreateTeamModal] = useState(false);
   const [showEditTeamModal, setShowEditTeamModal] = useState(false);
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
   const [editingTeamName, setEditingTeamName] = useState("");
   const [editingTeamCity, setEditingTeamCity] = useState("Joinville");
-  const [editingTeamDivision, setEditingTeamDivision] =
-    useState<TeamDivision | null>(TeamDivision.DIVISAO_ACESSO);
+  const [editingTeamDivision, setEditingTeamDivision] = useState<TeamDivision | null>(
+    TeamDivision.DIVISAO_ACESSO,
+  );
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [savingTeam, setSavingTeam] = useState(false);
   const [deletingTeamId, setDeletingTeamId] = useState<string | null>(null);
@@ -149,17 +124,11 @@ export function AdminTeams({
         return false;
       }
 
-      if (
-        statusFilter == ACTIVE_TEAMS_STATUS_FILTER &&
-        team.is_active == false
-      ) {
+      if (statusFilter == ACTIVE_TEAMS_STATUS_FILTER && team.is_active == false) {
         return false;
       }
 
-      if (
-        statusFilter == INACTIVE_TEAMS_STATUS_FILTER &&
-        team.is_active != false
-      ) {
+      if (statusFilter == INACTIVE_TEAMS_STATUS_FILTER && team.is_active != false) {
         return false;
       }
 
@@ -167,9 +136,7 @@ export function AdminTeams({
         return true;
       }
 
-      return `${team.name} ${team.city}`
-        .toLowerCase()
-        .includes(normalizedTeamSearch);
+      return `${team.name} ${team.city}`.toLowerCase().includes(normalizedTeamSearch);
     });
   }, [divisionFilter, statusFilter, teamSearch, teams]);
 
@@ -301,9 +268,7 @@ export function AdminTeams({
       onRefetch();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar o status da atlética.",
+        error instanceof Error ? error.message : "Não foi possível atualizar o status da atlética.",
       );
     } finally {
       setTogglingTeamId(null);
@@ -354,9 +319,7 @@ export function AdminTeams({
       onRefetch();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar a atlética.",
+        error instanceof Error ? error.message : "Não foi possível atualizar a atlética.",
       );
     } finally {
       setSavingTeam(false);
@@ -381,29 +344,15 @@ export function AdminTeams({
               <SelectValue placeholder="Filtrar por divisão" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_TEAMS_DIVISION_FILTER}>
-                Todas as divisões
-              </SelectItem>
+              <SelectItem value={ALL_TEAMS_DIVISION_FILTER}>Todas as divisões</SelectItem>
               <SelectItem value={TeamDivisionSelection.DIVISAO_PRINCIPAL}>
-                {
-                  TEAM_DIVISION_SELECTION_LABELS[
-                    TeamDivisionSelection.DIVISAO_PRINCIPAL
-                  ]
-                }
+                {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_PRINCIPAL]}
               </SelectItem>
               <SelectItem value={TeamDivisionSelection.DIVISAO_ACESSO}>
-                {
-                  TEAM_DIVISION_SELECTION_LABELS[
-                    TeamDivisionSelection.DIVISAO_ACESSO
-                  ]
-                }
+                {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_ACESSO]}
               </SelectItem>
               <SelectItem value={TeamDivisionSelection.WITHOUT_DIVISION}>
-                {
-                  TEAM_DIVISION_SELECTION_LABELS[
-                    TeamDivisionSelection.WITHOUT_DIVISION
-                  ]
-                }
+                {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.WITHOUT_DIVISION]}
               </SelectItem>
             </SelectContent>
           </Select>
@@ -413,25 +362,15 @@ export function AdminTeams({
               <SelectValue placeholder="Filtrar por status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_TEAMS_STATUS_FILTER}>
-                Ativas e inativas
-              </SelectItem>
-              <SelectItem value={ACTIVE_TEAMS_STATUS_FILTER}>
-                Somente ativas
-              </SelectItem>
-              <SelectItem value={INACTIVE_TEAMS_STATUS_FILTER}>
-                Somente inativas
-              </SelectItem>
+              <SelectItem value={ALL_TEAMS_STATUS_FILTER}>Ativas e inativas</SelectItem>
+              <SelectItem value={ACTIVE_TEAMS_STATUS_FILTER}>Somente ativas</SelectItem>
+              <SelectItem value={INACTIVE_TEAMS_STATUS_FILTER}>Somente inativas</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         {canManageTeams ? (
-          <Button
-            type="button"
-            onClick={handleOpenCreateTeamModal}
-            className="w-full xl:w-auto"
-          >
+          <Button type="button" onClick={handleOpenCreateTeamModal} className="w-full xl:w-auto">
             <Plus className="mr-2 h-4 w-4" />
             Criar atlética
           </Button>
@@ -457,8 +396,7 @@ export function AdminTeams({
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {filteredTeams.map((team) => {
             const shouldDimInactiveTeam =
-              statusFilter == ALL_TEAMS_STATUS_FILTER &&
-              team.is_active == false;
+              statusFilter == ALL_TEAMS_STATUS_FILTER && team.is_active == false;
 
             return (
               <div
@@ -470,20 +408,12 @@ export function AdminTeams({
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-display font-semibold leading-tight">
-                        {team.name}
-                      </p>
-                      <AppBadge
-                        tone={resolveTeamDivisionBadgeTone(team.division)}
-                      >
+                      <p className="font-display font-semibold leading-tight">{team.name}</p>
+                      <AppBadge tone={resolveTeamDivisionBadgeTone(team.division)}>
                         {resolveTeamDivisionLabel(team.division)}
                       </AppBadge>
                       <AppBadge
-                        tone={
-                          team.is_active != false
-                            ? AppBadgeTone.EMERALD
-                            : AppBadgeTone.RED
-                        }
+                        tone={team.is_active != false ? AppBadgeTone.EMERALD : AppBadgeTone.RED}
                       >
                         {team.is_active != false ? "Ativa" : "Inativa"}
                       </AppBadge>
@@ -498,12 +428,9 @@ export function AdminTeams({
                             variant="ghost"
                             size="icon"
                             aria-label={`Ações da atlética ${team.name}`}
-                            disabled={
-                              deletingTeamId != null || togglingTeamId != null
-                            }
+                            disabled={deletingTeamId != null || togglingTeamId != null}
                           >
-                            {deletingTeamId == team.id ||
-                            togglingTeamId == team.id ? (
+                            {deletingTeamId == team.id || togglingTeamId == team.id ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
                               <MoreVertical className="h-4 w-4 text-muted-foreground" />
@@ -511,15 +438,11 @@ export function AdminTeams({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem
-                            onSelect={() => handleOpenEditTeamModal(team)}
-                          >
+                          <DropdownMenuItem onSelect={() => handleOpenEditTeamModal(team)}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() => handleToggleTeamActive(team)}
-                          >
+                          <DropdownMenuItem onSelect={() => handleToggleTeamActive(team)}>
                             <Power className="mr-2 h-4 w-4" />
                             {team.is_active != false ? "Inativar" : "Ativar"}
                           </DropdownMenuItem>
@@ -591,25 +514,13 @@ export function AdminTeams({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={TeamDivisionSelection.DIVISAO_PRINCIPAL}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.DIVISAO_PRINCIPAL
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_PRINCIPAL]}
                 </SelectItem>
                 <SelectItem value={TeamDivisionSelection.DIVISAO_ACESSO}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.DIVISAO_ACESSO
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_ACESSO]}
                 </SelectItem>
                 <SelectItem value={TeamDivisionSelection.WITHOUT_DIVISION}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.WITHOUT_DIVISION
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.WITHOUT_DIVISION]}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -649,9 +560,7 @@ export function AdminTeams({
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Editar atlética</DialogTitle>
-            <DialogDescription>
-              Atualize as informações da atlética selecionada.
-            </DialogDescription>
+            <DialogDescription>Atualize as informações da atlética selecionada.</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-3">
@@ -689,25 +598,13 @@ export function AdminTeams({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={TeamDivisionSelection.DIVISAO_PRINCIPAL}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.DIVISAO_PRINCIPAL
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_PRINCIPAL]}
                 </SelectItem>
                 <SelectItem value={TeamDivisionSelection.DIVISAO_ACESSO}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.DIVISAO_ACESSO
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.DIVISAO_ACESSO]}
                 </SelectItem>
                 <SelectItem value={TeamDivisionSelection.WITHOUT_DIVISION}>
-                  {
-                    TEAM_DIVISION_SELECTION_LABELS[
-                      TeamDivisionSelection.WITHOUT_DIVISION
-                    ]
-                  }
+                  {TEAM_DIVISION_SELECTION_LABELS[TeamDivisionSelection.WITHOUT_DIVISION]}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -722,14 +619,8 @@ export function AdminTeams({
             >
               Cancelar
             </Button>
-            <Button
-              type="button"
-              onClick={handleSaveTeam}
-              disabled={savingTeam}
-            >
-              {savingTeam ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+            <Button type="button" onClick={handleSaveTeam} disabled={savingTeam}>
+              {savingTeam ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Salvar alterações
             </Button>
           </DialogFooter>

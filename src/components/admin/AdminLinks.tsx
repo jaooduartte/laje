@@ -32,11 +32,7 @@ import {
   PUBLIC_LINK_FILTER_MODE_LABELS,
   sortPublicLinkSections,
 } from "@/lib/publicLinks";
-import type {
-  Championship,
-  PublicLinkItem,
-  PublicLinkSection,
-} from "@/lib/types";
+import type { Championship, PublicLinkItem, PublicLinkSection } from "@/lib/types";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,9 +119,7 @@ function resolveEmptySectionDraft(sortOrder = 1): SectionDraft {
   };
 }
 
-function resolveSectionDraftFromSection(
-  publicLinkSection: PublicLinkSection,
-): SectionDraft {
+function resolveSectionDraftFromSection(publicLinkSection: PublicLinkSection): SectionDraft {
   return {
     id: publicLinkSection.id,
     name: publicLinkSection.name,
@@ -168,13 +162,11 @@ function resolveItemDraftFromItem(publicLinkItem: PublicLinkItem): ItemDraft {
     filters:
       publicLinkItem.filter_mode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR &&
       (publicLinkItem.public_link_item_filters?.length ?? 0) > 0
-        ? (publicLinkItem.public_link_item_filters ?? []).map(
-            (publicLinkItemFilter) => ({
-              id: publicLinkItemFilter.id,
-              championshipId: publicLinkItemFilter.championship_id,
-              seasonYear: String(publicLinkItemFilter.season_year),
-            }),
-          )
+        ? (publicLinkItem.public_link_item_filters ?? []).map((publicLinkItemFilter) => ({
+            id: publicLinkItemFilter.id,
+            championshipId: publicLinkItemFilter.championship_id,
+            seasonYear: String(publicLinkItemFilter.season_year),
+          }))
         : [createLinkFilterDraft()],
   };
 }
@@ -184,9 +176,7 @@ function resolveDuplicatedName(value: string): string {
 }
 
 function resolveErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : fallback;
+  return error instanceof Error && error.message.length > 0 ? error.message : fallback;
 }
 
 function toApiPublicLinkItemInput(
@@ -218,29 +208,18 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
   });
   const [isSectionDialogOpen, setIsSectionDialogOpen] = useState(false);
   const [isItemDialogOpen, setIsItemDialogOpen] = useState(false);
-  const [sectionDraft, setSectionDraft] = useState<SectionDraft>(
-    resolveEmptySectionDraft(),
-  );
+  const [sectionDraft, setSectionDraft] = useState<SectionDraft>(resolveEmptySectionDraft());
   const [itemDraft, setItemDraft] = useState<ItemDraft | null>(null);
   const [savingSection, setSavingSection] = useState(false);
   const [savingItem, setSavingItem] = useState(false);
-  const [duplicatingSectionId, setDuplicatingSectionId] = useState<
-    string | null
-  >(null);
-  const [duplicatingItemId, setDuplicatingItemId] = useState<string | null>(
-    null,
-  );
-  const [deletingSectionId, setDeletingSectionId] = useState<string | null>(
-    null,
-  );
+  const [duplicatingSectionId, setDuplicatingSectionId] = useState<string | null>(null);
+  const [duplicatingItemId, setDuplicatingItemId] = useState<string | null>(null);
+  const [deletingSectionId, setDeletingSectionId] = useState<string | null>(null);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
   const [movingItemId, setMovingItemId] = useState<string | null>(null);
-  const [pendingDeleteSection, setPendingDeleteSection] =
-    useState<PublicLinkSection | null>(null);
-  const [pendingDeleteItem, setPendingDeleteItem] =
-    useState<PublicLinkItem | null>(null);
-  const [moveItemDialogState, setMoveItemDialogState] =
-    useState<MoveItemDialogState | null>(null);
+  const [pendingDeleteSection, setPendingDeleteSection] = useState<PublicLinkSection | null>(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<PublicLinkItem | null>(null);
+  const [moveItemDialogState, setMoveItemDialogState] = useState<MoveItemDialogState | null>(null);
 
   const sortedPublicLinkSections = useMemo(() => {
     return sortPublicLinkSections(publicLinkSections);
@@ -285,13 +264,10 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
   }, [itemDraft, sortedPublicLinkSections]);
 
   const championshipById = useMemo(() => {
-    return championships.reduce<Record<string, Championship>>(
-      (carry, championship) => {
-        carry[championship.id] = championship;
-        return carry;
-      },
-      {},
-    );
+    return championships.reduce<Record<string, Championship>>((carry, championship) => {
+      carry[championship.id] = championship;
+      return carry;
+    }, {});
   }, [championships]);
 
   const availableMoveTargetSections = useMemo(() => {
@@ -300,50 +276,40 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     }
 
     return sortedPublicLinkSections.filter(
-      (publicLinkSection) =>
-        publicLinkSection.id != moveItemDialogState.item.section_id,
+      (publicLinkSection) => publicLinkSection.id != moveItemDialogState.item.section_id,
     );
   }, [moveItemDialogState, sortedPublicLinkSections]);
 
   const buildItemFiltersPayload = (publicLinkItem: PublicLinkItem) => {
-    return publicLinkItem.filter_mode ==
-      PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
-      ? (publicLinkItem.public_link_item_filters ?? []).map(
-          (publicLinkItemFilter) => ({
-            championship_id: publicLinkItemFilter.championship_id,
-            season_year: publicLinkItemFilter.season_year,
-          }),
-        )
+    return publicLinkItem.filter_mode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
+      ? (publicLinkItem.public_link_item_filters ?? []).map((publicLinkItemFilter) => ({
+          championship_id: publicLinkItemFilter.championship_id,
+          season_year: publicLinkItemFilter.season_year,
+        }))
       : [];
   };
 
   const resolveNextItemSortOrder = (sectionId: string) => {
     const selectedSection =
-      sortedPublicLinkSections.find(
-        (publicLinkSection) => publicLinkSection.id == sectionId,
-      ) ?? null;
+      sortedPublicLinkSections.find((publicLinkSection) => publicLinkSection.id == sectionId) ??
+      null;
     return (selectedSection?.public_link_items?.length ?? 0) + 1;
   };
 
   const handleOpenCreateSectionDialog = () => {
-    setSectionDraft(
-      resolveEmptySectionDraft(sortedPublicLinkSections.length + 1),
-    );
+    setSectionDraft(resolveEmptySectionDraft(sortedPublicLinkSections.length + 1));
     setIsSectionDialogOpen(true);
   };
 
-  const handleOpenEditSectionDialog = (
-    publicLinkSection: PublicLinkSection,
-  ) => {
+  const handleOpenEditSectionDialog = (publicLinkSection: PublicLinkSection) => {
     setSectionDraft(resolveSectionDraftFromSection(publicLinkSection));
     setIsSectionDialogOpen(true);
   };
 
   const handleOpenCreateItemDialog = (sectionId: string) => {
     const selectedSection =
-      sortedPublicLinkSections.find(
-        (publicLinkSection) => publicLinkSection.id == sectionId,
-      ) ?? null;
+      sortedPublicLinkSections.find((publicLinkSection) => publicLinkSection.id == sectionId) ??
+      null;
     const nextSortOrder = (selectedSection?.public_link_items?.length ?? 0) + 1;
 
     setItemDraft({
@@ -358,9 +324,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     setIsItemDialogOpen(true);
   };
 
-  const handleDuplicateSection = async (
-    publicLinkSection: PublicLinkSection,
-  ) => {
+  const handleDuplicateSection = async (publicLinkSection: PublicLinkSection) => {
     if (!canManageLinks || duplicatingSectionId) {
       return;
     }
@@ -379,16 +343,13 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
         });
         duplicatedSectionId = duplicatedSection.id;
       } else {
-        const { data, error } = await supabase.rpc(
-          "upsert_public_link_section",
-          {
-            _section_id: null,
-            _name: resolveDuplicatedName(publicLinkSection.name),
-            _description: publicLinkSection.description,
-            _sort_order: sortedPublicLinkSections.length + 1,
-            _is_active: publicLinkSection.is_active,
-          },
-        );
+        const { data, error } = await supabase.rpc("upsert_public_link_section", {
+          _section_id: null,
+          _name: resolveDuplicatedName(publicLinkSection.name),
+          _description: publicLinkSection.description,
+          _sort_order: sortedPublicLinkSections.length + 1,
+          _is_active: publicLinkSection.is_active,
+        });
 
         if (error || !data) {
           toast.error(error?.message ?? "Não foi possível duplicar a seção.");
@@ -406,19 +367,16 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
             }),
           );
         } else {
-          const { error: duplicateItemError } = await supabase.rpc(
-            "upsert_public_link_item",
-            {
-              _item_id: null,
-              _section_id: duplicatedSectionId,
-              _display_name: publicLinkItem.display_name,
-              _url: publicLinkItem.url,
-              _sort_order: publicLinkItem.sort_order,
-              _is_active: publicLinkItem.is_active,
-              _filter_mode: publicLinkItem.filter_mode,
-              _filters: buildItemFiltersPayload(publicLinkItem),
-            },
-          );
+          const { error: duplicateItemError } = await supabase.rpc("upsert_public_link_item", {
+            _item_id: null,
+            _section_id: duplicatedSectionId,
+            _display_name: publicLinkItem.display_name,
+            _url: publicLinkItem.url,
+            _sort_order: publicLinkItem.sort_order,
+            _is_active: publicLinkItem.is_active,
+            _filter_mode: publicLinkItem.filter_mode,
+            _filters: buildItemFiltersPayload(publicLinkItem),
+          });
 
           if (duplicateItemError) {
             toast.error(duplicateItemError.message);
@@ -507,39 +465,29 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           moveItemDialogState.item.id,
           toApiPublicLinkItemInput(moveItemDialogState.item, {
             sectionId: moveItemDialogState.targetSectionId,
-            sortOrder: resolveNextItemSortOrder(
-              moveItemDialogState.targetSectionId,
-            ),
+            sortOrder: resolveNextItemSortOrder(moveItemDialogState.targetSectionId),
           }),
         );
       } else {
-        const { data, error } = await supabase.rpc(
-          "upsert_public_link_item",
-          {
-            _item_id: null,
-            _section_id: moveItemDialogState.targetSectionId,
-            _display_name: moveItemDialogState.item.display_name,
-            _url: moveItemDialogState.item.url,
-            _sort_order: resolveNextItemSortOrder(
-              moveItemDialogState.targetSectionId,
-            ),
-            _is_active: moveItemDialogState.item.is_active,
-            _filter_mode: moveItemDialogState.item.filter_mode,
-            _filters: buildItemFiltersPayload(moveItemDialogState.item),
-          },
-        );
+        const { data, error } = await supabase.rpc("upsert_public_link_item", {
+          _item_id: null,
+          _section_id: moveItemDialogState.targetSectionId,
+          _display_name: moveItemDialogState.item.display_name,
+          _url: moveItemDialogState.item.url,
+          _sort_order: resolveNextItemSortOrder(moveItemDialogState.targetSectionId),
+          _is_active: moveItemDialogState.item.is_active,
+          _filter_mode: moveItemDialogState.item.filter_mode,
+          _filters: buildItemFiltersPayload(moveItemDialogState.item),
+        });
 
         if (error || !data) {
           toast.error(error?.message ?? "Não foi possível mover o link.");
           return;
         }
 
-        const { error: deleteError } = await supabase.rpc(
-          "delete_public_link_item",
-          {
-            _item_id: moveItemDialogState.item.id,
-          },
-        );
+        const { error: deleteError } = await supabase.rpc("delete_public_link_item", {
+          _item_id: moveItemDialogState.item.id,
+        });
 
         if (deleteError) {
           toast.error(deleteError.message);
@@ -632,9 +580,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
     }
 
     if (!isValidPublicLinkUrl(normalizedUrl)) {
-      toast.error(
-        "Informe uma URL absoluta válida começando com http:// ou https://.",
-      );
+      toast.error("Informe uma URL absoluta válida começando com http:// ou https://.");
       return;
     }
 
@@ -650,17 +596,13 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
 
     if (itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR) {
       if (normalizedFilters.length == 0) {
-        toast.error(
-          "Adicione ao menos um filtro de campeonato e ano para esse link.",
-        );
+        toast.error("Adicione ao menos um filtro de campeonato e ano para esse link.");
         return;
       }
 
       if (
         normalizedFilters.some(
-          (filter) =>
-            filter.championship_id.length == 0 ||
-            filter.season_year.length == 0,
+          (filter) => filter.championship_id.length == 0 || filter.season_year.length == 0,
         )
       ) {
         toast.error("Preencha campeonato e ano em todos os filtros do link.");
@@ -821,8 +763,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
             <div>
               <p className="text-sm font-semibold">Links públicos</p>
               <p className="text-xs text-muted-foreground">
-                Organize links externos em seções, com nome amigável e filtros
-                por campeonato e ano.
+                Organize links externos em seções, com nome amigável e filtros por campeonato e ano.
               </p>
             </div>
           </div>
@@ -877,16 +818,12 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                         <Button
                           type="button"
                           size="icon"
-                          onClick={() =>
-                            handleOpenCreateItemDialog(publicLinkSection.id)
-                          }
+                          onClick={() => handleOpenCreateItemDialog(publicLinkSection.id)}
                           aria-label={`Adicionar link na seção ${publicLinkSection.name}`}
                           className="sm:h-9 sm:w-auto sm:px-3"
                         >
                           <Plus className="h-4 w-4 sm:mr-2" />
-                          <span className="hidden sm:inline">
-                            Adicionar link
-                          </span>
+                          <span className="hidden sm:inline">Adicionar link</span>
                         </Button>
 
                         <DropdownMenu>
@@ -907,26 +844,20 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-52">
                             <DropdownMenuItem
-                              onSelect={() =>
-                                handleDuplicateSection(publicLinkSection)
-                              }
+                              onSelect={() => handleDuplicateSection(publicLinkSection)}
                             >
                               <Copy className="mr-2 h-4 w-4" />
                               Duplicar seção
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              onSelect={() =>
-                                handleOpenEditSectionDialog(publicLinkSection)
-                              }
+                              onSelect={() => handleOpenEditSectionDialog(publicLinkSection)}
                             >
                               <Pencil className="mr-2 h-4 w-4" />
                               Editar seção
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive"
-                              onSelect={() =>
-                                setPendingDeleteSection(publicLinkSection)
-                              }
+                              onSelect={() => setPendingDeleteSection(publicLinkSection)}
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
                               Excluir seção
@@ -944,113 +875,91 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                       Nenhum link cadastrado nesta seção.
                     </div>
                   ) : (
-                    (publicLinkSection.public_link_items ?? []).map(
-                      (publicLinkItem) => (
-                        <div
-                          key={publicLinkItem.id}
-                          className="rounded-2xl border border-border/50 bg-background/60 p-4"
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <p className="font-medium">
-                                    {publicLinkItem.display_name}
-                                  </p>
-                                  {!publicLinkItem.is_active ? (
-                                    <span className="rounded-full border border-amber-300/60 bg-amber-100/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
-                                      Inativo
-                                    </span>
-                                  ) : null}
-                                </div>
+                    (publicLinkSection.public_link_items ?? []).map((publicLinkItem) => (
+                      <div
+                        key={publicLinkItem.id}
+                        className="rounded-2xl border border-border/50 bg-background/60 p-4"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-medium">{publicLinkItem.display_name}</p>
+                                {!publicLinkItem.is_active ? (
+                                  <span className="rounded-full border border-amber-300/60 bg-amber-100/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-700">
+                                    Inativo
+                                  </span>
+                                ) : null}
                               </div>
-
-                              {canManageLinks ? (
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      aria-label={`Ações do link ${publicLinkItem.display_name}`}
-                                      disabled={
-                                        deletingItemId != null ||
-                                        movingItemId != null
-                                      }
-                                    >
-                                      {deletingItemId == publicLinkItem.id ||
-                                      movingItemId == publicLinkItem.id ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                      ) : (
-                                        <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                                      )}
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent
-                                    align="end"
-                                    className="w-48"
-                                  >
-                                    <DropdownMenuItem
-                                      onSelect={() =>
-                                        handleDuplicateItem(publicLinkItem)
-                                      }
-                                    >
-                                      <Copy className="mr-2 h-4 w-4" />
-                                      Duplicar
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onSelect={() =>
-                                        handleOpenMoveItemDialog(publicLinkItem)
-                                      }
-                                    >
-                                      <ArrowRightLeft className="mr-2 h-4 w-4" />
-                                      Mover de seção
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onSelect={() =>
-                                        handleOpenEditItemDialog(publicLinkItem)
-                                      }
-                                    >
-                                      <Pencil className="mr-2 h-4 w-4" />
-                                      Editar
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      className="text-destructive focus:text-destructive"
-                                      onSelect={() =>
-                                        setPendingDeleteItem(publicLinkItem)
-                                      }
-                                    >
-                                      <Trash2 className="mr-2 h-4 w-4" />
-                                      Excluir
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              ) : null}
                             </div>
 
-                            <a
-                              href={publicLinkItem.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex max-w-full break-all text-sm text-primary underline underline-offset-4"
-                            >
-                              {publicLinkItem.url}
-                            </a>
+                            {canManageLinks ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Ações do link ${publicLinkItem.display_name}`}
+                                    disabled={deletingItemId != null || movingItemId != null}
+                                  >
+                                    {deletingItemId == publicLinkItem.id ||
+                                    movingItemId == publicLinkItem.id ? (
+                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                                    )}
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                  <DropdownMenuItem
+                                    onSelect={() => handleDuplicateItem(publicLinkItem)}
+                                  >
+                                    <Copy className="mr-2 h-4 w-4" />
+                                    Duplicar
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleOpenMoveItemDialog(publicLinkItem)}
+                                  >
+                                    <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                    Mover de seção
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => handleOpenEditItemDialog(publicLinkItem)}
+                                  >
+                                    <Pencil className="mr-2 h-4 w-4" />
+                                    Editar
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onSelect={() => setPendingDeleteItem(publicLinkItem)}
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Excluir
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : null}
+                          </div>
 
-                            {publicLinkItem.filter_mode ==
-                            PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR ? (
-                              <div className="flex flex-wrap gap-2">
-                                {(
-                                  publicLinkItem.public_link_item_filters ?? []
-                                ).map((publicLinkItemFilter) => {
+                          <a
+                            href={publicLinkItem.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex max-w-full break-all text-sm text-primary underline underline-offset-4"
+                          >
+                            {publicLinkItem.url}
+                          </a>
+
+                          {publicLinkItem.filter_mode ==
+                          PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR ? (
+                            <div className="flex flex-wrap gap-2">
+                              {(publicLinkItem.public_link_item_filters ?? []).map(
+                                (publicLinkItemFilter) => {
                                   const championship =
-                                    championshipById[
-                                      publicLinkItemFilter.championship_id
-                                    ];
+                                    championshipById[publicLinkItemFilter.championship_id];
                                   const championshipLabel = championship
-                                    ? CHAMPIONSHIP_CODE_LABELS[
-                                        championship.code
-                                      ]
+                                    ? CHAMPIONSHIP_CODE_LABELS[championship.code]
                                     : "Campeonato removido";
 
                                   return (
@@ -1058,17 +967,16 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                                       key={publicLinkItemFilter.id}
                                       className="rounded-full border border-border/70 bg-background px-3 py-1 text-xs text-muted-foreground"
                                     >
-                                      {championshipLabel} •{" "}
-                                      {publicLinkItemFilter.season_year}
+                                      {championshipLabel} • {publicLinkItemFilter.season_year}
                                     </span>
                                   );
-                                })}
-                              </div>
-                            ) : null}
-                          </div>
+                                },
+                              )}
+                            </div>
+                          ) : null}
                         </div>
-                      ),
-                    )
+                      </div>
+                    ))
                   )}
                 </div>
               </section>
@@ -1086,9 +994,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
       <Dialog open={isSectionDialogOpen} onOpenChange={setIsSectionDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>
-              {sectionDraft.id ? "Editar seção" : "Criar seção"}
-            </DialogTitle>
+            <DialogTitle>{sectionDraft.id ? "Editar seção" : "Criar seção"}</DialogTitle>
             <DialogDescription>
               Defina nome, descrição, ordem e status da seção pública.
             </DialogDescription>
@@ -1112,9 +1018,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="public-link-section-description">
-                Descrição (opcional)
-              </Label>
+              <Label htmlFor="public-link-section-description">Descrição (opcional)</Label>
               <Textarea
                 id="public-link-section-description"
                 value={sectionDraft.description}
@@ -1141,10 +1045,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                     }))
                   }
                 >
-                  <SelectTrigger
-                    id="public-link-section-order"
-                    className="app-input-field"
-                  >
+                  <SelectTrigger id="public-link-section-order" className="app-input-field">
                     <SelectValue placeholder="Selecione a ordem" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1182,21 +1083,11 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           </div>
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsSectionDialogOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsSectionDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button
-              type="button"
-              onClick={handleSaveSection}
-              disabled={savingSection}
-            >
-              {savingSection ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+            <Button type="button" onClick={handleSaveSection} disabled={savingSection}>
+              {savingSection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {sectionDraft.id ? "Salvar alterações" : "Criar seção"}
             </Button>
           </DialogFooter>
@@ -1206,21 +1097,17 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
       <Dialog open={isItemDialogOpen} onOpenChange={setIsItemDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {itemDraft?.id ? "Editar link" : "Criar link"}
-            </DialogTitle>
+            <DialogTitle>{itemDraft?.id ? "Editar link" : "Criar link"}</DialogTitle>
             <DialogDescription>
-              Cadastre um nome amigável, a URL de destino, a ordem e os vínculos
-              usados nos filtros públicos.
+              Cadastre um nome amigável, a URL de destino, a ordem e os vínculos usados nos filtros
+              públicos.
             </DialogDescription>
           </DialogHeader>
 
           {itemDraft ? (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="public-link-item-display-name">
-                  Nome de exibição
-                </Label>
+                <Label htmlFor="public-link-item-display-name">Nome de exibição</Label>
                 <Input
                   id="public-link-item-display-name"
                   value={itemDraft.displayName}
@@ -1263,16 +1150,11 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                     value={itemDraft.sortOrder}
                     onValueChange={(sortOrder) =>
                       setItemDraft((currentItemDraft) =>
-                        currentItemDraft
-                          ? { ...currentItemDraft, sortOrder }
-                          : currentItemDraft,
+                        currentItemDraft ? { ...currentItemDraft, sortOrder } : currentItemDraft,
                       )
                     }
                   >
-                    <SelectTrigger
-                      id="public-link-item-order"
-                      className="app-input-field"
-                    >
+                    <SelectTrigger id="public-link-item-order" className="app-input-field">
                       <SelectValue placeholder="Selecione a ordem" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1299,9 +1181,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                     checked={itemDraft.isActive}
                     onCheckedChange={(isActive) =>
                       setItemDraft((currentItemDraft) =>
-                        currentItemDraft
-                          ? { ...currentItemDraft, isActive }
-                          : currentItemDraft,
+                        currentItemDraft ? { ...currentItemDraft, isActive } : currentItemDraft,
                       )
                     }
                     aria-label="Alternar link ativo"
@@ -1310,9 +1190,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="public-link-item-filter-mode">
-                  Vínculo para filtros públicos
-                </Label>
+                <Label htmlFor="public-link-item-filter-mode">Vínculo para filtros públicos</Label>
                 <Select
                   value={itemDraft.filterMode}
                   onValueChange={(value) =>
@@ -1332,43 +1210,28 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                     )
                   }
                 >
-                  <SelectTrigger
-                    id="public-link-item-filter-mode"
-                    className="app-input-field"
-                  >
+                  <SelectTrigger id="public-link-item-filter-mode" className="app-input-field">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={PublicLinkFilterMode.GLOBAL}>
-                      {
-                        PUBLIC_LINK_FILTER_MODE_LABELS[
-                          PublicLinkFilterMode.GLOBAL
-                        ]
-                      }
+                      {PUBLIC_LINK_FILTER_MODE_LABELS[PublicLinkFilterMode.GLOBAL]}
                     </SelectItem>
-                    <SelectItem
-                      value={PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR}
-                    >
-                      {
-                        PUBLIC_LINK_FILTER_MODE_LABELS[
-                          PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
-                        ]
-                      }
+                    <SelectItem value={PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR}>
+                      {PUBLIC_LINK_FILTER_MODE_LABELS[PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR]}
                     </SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {itemDraft.filterMode ==
-              PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR ? (
+              {itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR ? (
                 <div className="space-y-3 rounded-2xl border border-border/60 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium">Filtros do link</p>
                       <p className="text-xs text-muted-foreground">
-                        Adicione um ou mais vínculos de campeonato e ano. Sem
-                        filtros aplicados na página pública, o link continua
-                        visível.
+                        Adicione um ou mais vínculos de campeonato e ano. Sem filtros aplicados na
+                        página pública, o link continua visível.
                       </p>
                     </div>
                     <Button
@@ -1380,10 +1243,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                           currentItemDraft
                             ? {
                                 ...currentItemDraft,
-                                filters: [
-                                  ...currentItemDraft.filters,
-                                  createLinkFilterDraft(),
-                                ],
+                                filters: [...currentItemDraft.filters, createLinkFilterDraft()],
                               }
                             : currentItemDraft,
                         )
@@ -1409,17 +1269,13 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                                 currentItemDraft
                                   ? {
                                       ...currentItemDraft,
-                                      filters: currentItemDraft.filters.map(
-                                        (currentFilter) =>
-                                          currentFilter.id == filter.id
-                                            ? {
-                                                ...currentFilter,
-                                                championshipId:
-                                                  value == "__empty__"
-                                                    ? ""
-                                                    : value,
-                                              }
-                                            : currentFilter,
+                                      filters: currentItemDraft.filters.map((currentFilter) =>
+                                        currentFilter.id == filter.id
+                                          ? {
+                                              ...currentFilter,
+                                              championshipId: value == "__empty__" ? "" : value,
+                                            }
+                                          : currentFilter,
                                       ),
                                     }
                                   : currentItemDraft,
@@ -1430,14 +1286,9 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                               <SelectValue placeholder="Selecione um campeonato" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="__empty__">
-                                Selecione
-                              </SelectItem>
+                              <SelectItem value="__empty__">Selecione</SelectItem>
                               {championships.map((championship) => (
-                                <SelectItem
-                                  key={championship.id}
-                                  value={championship.id}
-                                >
+                                <SelectItem key={championship.id} value={championship.id}>
                                   {CHAMPIONSHIP_CODE_LABELS[championship.code]}
                                 </SelectItem>
                               ))}
@@ -1455,14 +1306,13 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                                 currentItemDraft
                                   ? {
                                       ...currentItemDraft,
-                                      filters: currentItemDraft.filters.map(
-                                        (currentFilter) =>
-                                          currentFilter.id == filter.id
-                                            ? {
-                                                ...currentFilter,
-                                                seasonYear: event.target.value,
-                                              }
-                                            : currentFilter,
+                                      filters: currentItemDraft.filters.map((currentFilter) =>
+                                        currentFilter.id == filter.id
+                                          ? {
+                                              ...currentFilter,
+                                              seasonYear: event.target.value,
+                                            }
+                                          : currentFilter,
                                       ),
                                     }
                                   : currentItemDraft,
@@ -1485,8 +1335,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                                       filters:
                                         currentItemDraft.filters.length > 1
                                           ? currentItemDraft.filters.filter(
-                                              (currentFilter) =>
-                                                currentFilter.id != filter.id,
+                                              (currentFilter) => currentFilter.id != filter.id,
                                             )
                                           : [createLinkFilterDraft()],
                                     }
@@ -1500,9 +1349,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                         </div>
 
                         <div className="md:col-span-3">
-                          <p className="text-xs text-muted-foreground">
-                            Filtro {index + 1}
-                          </p>
+                          <p className="text-xs text-muted-foreground">Filtro {index + 1}</p>
                         </div>
                       </div>
                     ))}
@@ -1513,21 +1360,11 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           ) : null}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsItemDialogOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsItemDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button
-              type="button"
-              onClick={handleSaveItem}
-              disabled={savingItem}
-            >
-              {savingItem ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+            <Button type="button" onClick={handleSaveItem} disabled={savingItem}>
+              {savingItem ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {itemDraft?.id ? "Salvar alterações" : "Criar link"}
             </Button>
           </DialogFooter>
@@ -1541,26 +1378,20 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Mover link</DialogTitle>
-            <DialogDescription>
-              Escolha a seção de destino para esse link.
-            </DialogDescription>
+            <DialogDescription>Escolha a seção de destino para esse link.</DialogDescription>
           </DialogHeader>
 
           {moveItemDialogState ? (
             <div className="space-y-4">
               <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {moveItemDialogState.item.display_name}
-                </p>
+                <p className="text-sm font-medium">{moveItemDialogState.item.display_name}</p>
                 <p className="text-xs text-muted-foreground break-all">
                   {moveItemDialogState.item.url}
                 </p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="move-public-link-target-section">
-                  Seção de destino
-                </Label>
+                <Label htmlFor="move-public-link-target-section">Seção de destino</Label>
                 <Select
                   value={moveItemDialogState.targetSectionId}
                   onValueChange={(targetSectionId) =>
@@ -1571,18 +1402,12 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
                     )
                   }
                 >
-                  <SelectTrigger
-                    id="move-public-link-target-section"
-                    className="app-input-field"
-                  >
+                  <SelectTrigger id="move-public-link-target-section" className="app-input-field">
                     <SelectValue placeholder="Selecione a seção" />
                   </SelectTrigger>
                   <SelectContent>
                     {availableMoveTargetSections.map((publicLinkSection) => (
-                      <SelectItem
-                        key={publicLinkSection.id}
-                        value={publicLinkSection.id}
-                      >
+                      <SelectItem key={publicLinkSection.id} value={publicLinkSection.id}>
                         {publicLinkSection.name}
                       </SelectItem>
                     ))}
@@ -1593,21 +1418,11 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           ) : null}
 
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMoveItemDialogState(null)}
-            >
+            <Button type="button" variant="outline" onClick={() => setMoveItemDialogState(null)}>
               Cancelar
             </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmMoveItem}
-              disabled={movingItemId != null}
-            >
-              {movingItemId != null ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+            <Button type="button" onClick={handleConfirmMoveItem} disabled={movingItemId != null}>
+              {movingItemId != null ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Mover link
             </Button>
           </DialogFooter>
@@ -1622,8 +1437,8 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir seção</AlertDialogTitle>
             <AlertDialogDescription>
-              Essa ação remove a seção permanentemente. Se ainda houver links
-              nela, a exclusão será bloqueada.
+              Essa ação remove a seção permanentemente. Se ainda houver links nela, a exclusão será
+              bloqueada.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1648,9 +1463,7 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmDeleteItem}>
-              Excluir link
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmDeleteItem}>Excluir link</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

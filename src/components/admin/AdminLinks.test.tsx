@@ -71,7 +71,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 vi.mock("@/components/ui/dialog", () => ({
-  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div>{children}</div> : null),
+  Dialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div>{children}</div> : null,
   DialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DialogDescription: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   DialogFooter: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -80,13 +81,16 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 vi.mock("@/components/ui/alert-dialog", () => ({
-  AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div>{children}</div> : null),
+  AlertDialog: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div>{children}</div> : null,
   AlertDialogAction: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button type="button" onClick={onClick}>
       {children}
     </button>
   ),
-  AlertDialogCancel: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
+  AlertDialogCancel: ({ children }: { children: ReactNode }) => (
+    <button type="button">{children}</button>
+  ),
   AlertDialogContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   AlertDialogDescription: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   AlertDialogFooter: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -95,7 +99,9 @@ vi.mock("@/components/ui/alert-dialog", () => ({
 }));
 
 vi.mock("@/components/ui/select", () => {
-  const SelectContext = React.createContext<{ onValueChange?: (value: string) => void } | null>(null);
+  const SelectContext = React.createContext<{ onValueChange?: (value: string) => void } | null>(
+    null,
+  );
 
   return {
     Select: ({
@@ -107,7 +113,9 @@ vi.mock("@/components/ui/select", () => {
       onValueChange?: (value: string) => void;
     }) => <SelectContext.Provider value={{ onValueChange }}>{children}</SelectContext.Provider>,
     SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    SelectValue: ({ placeholder }: { placeholder?: string }) => <span>{placeholder ?? "Selecionado"}</span>,
+    SelectValue: ({ placeholder }: { placeholder?: string }) => (
+      <span>{placeholder ?? "Selecionado"}</span>
+    ),
     SelectContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
     SelectItem: ({ children, value }: { children: ReactNode; value: string }) => {
       const context = React.useContext(SelectContext);
@@ -213,7 +221,9 @@ describe("AdminLinks", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
 
-    expect(toastErrorMock).toHaveBeenCalledWith("Informe uma URL absoluta válida começando com http:// ou https://.");
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      "Informe uma URL absoluta válida começando com http:// ou https://.",
+    );
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
@@ -231,7 +241,9 @@ describe("AdminLinks", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
 
-    expect(toastErrorMock).toHaveBeenCalledWith("Preencha campeonato e ano em todos os filtros do link.");
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      "Preencha campeonato e ano em todos os filtros do link.",
+    );
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
@@ -326,9 +338,7 @@ describe("AdminLinks", () => {
   it("bloqueia exclusão de seção que ainda possui links dependentes", () => {
     publicLinkSectionsState.current = [
       buildSection({
-        public_link_items: [
-          buildItem({ sort_order: 0 }),
-        ],
+        public_link_items: [buildItem({ sort_order: 0 })],
       }),
     ];
 
@@ -346,7 +356,10 @@ describe("AdminLinks", () => {
   });
 
   it("salva seção com ordem selecionada pelo select", async () => {
-    publicLinkSectionsState.current = [buildSection(), buildSection({ id: "section-2", sort_order: 2, name: "Vídeos" })];
+    publicLinkSectionsState.current = [
+      buildSection(),
+      buildSection({ id: "section-2", sort_order: 2, name: "Vídeos" }),
+    ];
     rpcMock.mockResolvedValue({ error: null });
 
     render(<AdminLinks championships={championships} canManageLinks />);
@@ -372,7 +385,10 @@ describe("AdminLinks", () => {
       fireEvent.click(createSectionButtons[createSectionButtons.length - 1]!);
     });
 
-    expect(rpcMock).toHaveBeenCalledWith("upsert_public_link_section", expect.objectContaining({ _sort_order: 2 }));
+    expect(rpcMock).toHaveBeenCalledWith(
+      "upsert_public_link_section",
+      expect.objectContaining({ _sort_order: 2 }),
+    );
   });
 
   it("cria seção pela laje-api no deployment AWS", async () => {
@@ -403,9 +419,7 @@ describe("AdminLinks", () => {
 
   it("exibe falhas da laje-api ao salvar uma seção", async () => {
     isAwsBackendEnabledMock.mockReturnValue(true);
-    createPublicLinkSectionFromApiMock.mockRejectedValue(
-      new Error("Permissão insuficiente."),
-    );
+    createPublicLinkSectionFromApiMock.mockRejectedValue(new Error("Permissão insuficiente."));
 
     render(<AdminLinks championships={championships} canManageLinks />);
 
@@ -459,7 +473,10 @@ describe("AdminLinks", () => {
       fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
     });
 
-    expect(rpcMock).toHaveBeenCalledWith("upsert_public_link_item", expect.objectContaining({ _sort_order: 1 }));
+    expect(rpcMock).toHaveBeenCalledWith(
+      "upsert_public_link_item",
+      expect.objectContaining({ _sort_order: 1 }),
+    );
   });
 
   it("duplica link pelo menu de ações", async () => {

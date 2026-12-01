@@ -39,10 +39,7 @@ export async function createAwsTeam(input: AwsTeamWriteInput): Promise<Team> {
   return toTeam(response.data);
 }
 
-export async function updateAwsTeam(
-  teamId: string,
-  input: AwsTeamWriteInput,
-): Promise<Team> {
+export async function updateAwsTeam(teamId: string, input: AwsTeamWriteInput): Promise<Team> {
   const response = await lajeApiRequest<TeamResponse>(`/teams/${teamId}`, {
     method: "PUT",
     body: JSON.stringify(input),
@@ -51,10 +48,7 @@ export async function updateAwsTeam(
   return toTeam(response.data);
 }
 
-export async function updateAwsTeamActiveStatus(
-  teamId: string,
-  isActive: boolean,
-): Promise<Team> {
+export async function updateAwsTeamActiveStatus(teamId: string, isActive: boolean): Promise<Team> {
   const response = await lajeApiRequest<TeamResponse>(`/teams/${teamId}/active`, {
     method: "PATCH",
     body: JSON.stringify({ isActive }),
