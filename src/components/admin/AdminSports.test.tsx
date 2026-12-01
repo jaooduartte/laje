@@ -765,6 +765,34 @@ describe("AdminSports", () => {
     expect(sportsUpdateMock).not.toHaveBeenCalled();
   });
 
+  it("atualiza as listas mesmo quando falha a redistribuição após salvar a duração", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    updateBracketLocationSportPrioritiesMock.mockResolvedValue({
+      error: new Error("Falha ao redistribuir a agenda."),
+    });
+    const onRefetchSports = vi.fn().mockResolvedValue(undefined);
+    const onRefetchMatches = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <AdminSports
+        sports={sports}
+        championshipSports={championshipSports}
+        selectedChampionship={championship}
+        bracketEditionId="edition-1"
+        onRefetchSports={onRefetchSports}
+        onRefetchMatches={onRefetchMatches}
+      />,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("40"), { target: { value: "45" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Salvar" })[0]!);
+
+    await waitFor(() => {
+      expect(onRefetchSports).toHaveBeenCalledTimes(1);
+      expect(onRefetchMatches).toHaveBeenCalledWith({ showFetching: true });
+    });
+  });
+
   it("não salva duração fracionada", async () => {
     render(
       <AdminSports

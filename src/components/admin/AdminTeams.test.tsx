@@ -2,7 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const supabaseFrom = vi.hoisted(() => vi.fn());
+const { supabaseFrom, toastErrorMock } = vi.hoisted(() => ({
+  supabaseFrom: vi.fn(),
+  toastErrorMock: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+  toast: { error: toastErrorMock, success: vi.fn() },
+}));
 
 vi.mock("@/config/environment", () => ({
   frontendEnvironment: {
@@ -69,7 +76,8 @@ function buildTeam(overrides: Partial<Team> & Pick<Team, "id" | "name">): Team {
     id: overrides.id,
     name: overrides.name,
     city: overrides.city ?? "Joinville",
-    division: overrides.division ?? TeamDivision.DIVISAO_PRINCIPAL,
+    division:
+      overrides.division === undefined ? TeamDivision.DIVISAO_PRINCIPAL : overrides.division,
     is_active: overrides.is_active ?? true,
     created_at: overrides.created_at ?? "2026-08-03T00:00:00.000Z",
   } as Team;
@@ -112,12 +120,42 @@ describe("AdminTeams", () => {
     expect(inactiveCard).toHaveClass("opacity-70");
     expect(activeCard).not.toHaveClass("opacity-70");
   });
+
+  it("filtra e pesquisa atléticas sem divisão pelo nome e cidade", () => {
+    render(
+      <AdminTeams
+        teams={[
+          buildTeam({
+            id: "team-without-division",
+            name: "Atlética Eventos",
+            city: "Curitiba",
+            division: null,
+          }),
+        ]}
+        onRefetch={vi.fn()}
+        canManageTeams
+      />,
+    );
+
+    expect(screen.getAllByText("Sem divisão (somente eventos)")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Sem divisão (somente eventos)" }));
+    fireEvent.change(screen.getByPlaceholderText("Buscar atlética por nome"), {
+      target: { value: "curitiba" },
+    });
+    expect(screen.getByText("Atlética Eventos")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Buscar atlética por nome"), {
+      target: { value: "blumenau" },
+    });
+    expect(screen.queryByText("Atlética Eventos")).not.toBeInTheDocument();
+  });
 });
 
 describe("AdminTeams AWS creation", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     supabaseFrom.mockReset();
+    toastErrorMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -188,6 +226,19 @@ describe("AdminTeams AWS creation", () => {
     expect(supabaseFrom).not.toHaveBeenCalled();
   });
 
+  it("requires a city before creating a team", () => {
+    render(<AdminTeams teams={[]} onRefetch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+    fireEvent.change(screen.getByPlaceholderText("Nome da atlética"), {
+      target: { value: "Atlética Exemplo" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Cidade"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar atlética" }));
+
+    expect(toastErrorMock).toHaveBeenCalledWith("Informe a cidade da atlética.");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("updates a team's division through laje-api", async () => {
     const team = buildTeam({ id: "team-aws", name: "Atlética Exemplo" });
     fetchMock.mockResolvedValue(
@@ -224,6 +275,27 @@ describe("AdminTeams AWS creation", () => {
     });
     expect(supabaseFrom).not.toHaveBeenCalled();
     expect(onRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the API error when updating a team's division fails", async () => {
+    const team = buildTeam({ id: "team-aws", name: "Atlética Exemplo" });
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: "PERMISSION_DENIED", message: "Permissão insuficiente." },
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    render(<AdminTeams teams={[team]} onRefetch={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    const divisionOptions = screen.getAllByRole("button", { name: "Divisão de Acesso" });
+    fireEvent.click(divisionOptions[divisionOptions.length - 1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith("Permissão insuficiente."));
+    expect(supabaseFrom).not.toHaveBeenCalled();
   });
 
   it("deactivates a team through laje-api", async () => {

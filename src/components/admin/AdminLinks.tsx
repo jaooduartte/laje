@@ -179,6 +179,74 @@ function resolveErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message.length > 0 ? error.message : fallback;
 }
 
+function resolveItemWritePayload(itemDraft: ItemDraft) {
+  const displayName = itemDraft.displayName.trim();
+  const url = itemDraft.url.trim();
+  const sortOrder = Number.parseInt(itemDraft.sortOrder, 10);
+  const filters = itemDraft.filters.map((filter) => ({
+    championshipId: filter.championshipId.trim(),
+    seasonYear: filter.seasonYear.trim(),
+  }));
+  const usesChampionshipFilters = itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR;
+
+  if (displayName.length == 0) {
+    return { errorMessage: "Informe o nome de exibição do link." };
+  }
+
+  if (!isValidPublicLinkUrl(url)) {
+    return { errorMessage: "Informe uma URL absoluta válida começando com http:// ou https://." };
+  }
+
+  if (Number.isNaN(sortOrder)) {
+    return { errorMessage: "Informe uma ordem válida para o link." };
+  }
+
+  if (usesChampionshipFilters && filters.length == 0) {
+    return { errorMessage: "Adicione ao menos um filtro de campeonato e ano para esse link." };
+  }
+
+  if (
+    usesChampionshipFilters &&
+    filters.some((filter) => filter.championshipId.length == 0 || filter.seasonYear.length == 0)
+  ) {
+    return { errorMessage: "Preencha campeonato e ano em todos os filtros do link." };
+  }
+
+  const championshipFilters = usesChampionshipFilters
+    ? filters.map((filter) => ({
+        championshipId: filter.championshipId,
+        seasonYear: Number.parseInt(filter.seasonYear, 10),
+      }))
+    : [];
+
+  return {
+    input: {
+      sectionId: itemDraft.sectionId,
+      displayName,
+      url,
+      sortOrder,
+      isActive: itemDraft.isActive,
+      filterMode: itemDraft.filterMode,
+      filters: championshipFilters,
+    } satisfies PublicLinkItemWriteInput,
+    supabaseInput: {
+      _item_id: itemDraft.id,
+      _section_id: itemDraft.sectionId,
+      _display_name: displayName,
+      _url: url,
+      _sort_order: sortOrder,
+      _is_active: itemDraft.isActive,
+      _filter_mode: itemDraft.filterMode,
+      _filters: usesChampionshipFilters
+        ? filters.map((filter) => ({
+            championship_id: filter.championshipId,
+            season_year: Number.parseInt(filter.seasonYear, 10),
+          }))
+        : [],
+    },
+  };
+}
+
 function toApiPublicLinkItemInput(
   publicLinkItem: PublicLinkItem,
   overrides: Partial<
@@ -570,88 +638,24 @@ export function AdminLinks({ championships, canManageLinks = false }: Props) {
       return;
     }
 
-    const normalizedDisplayName = itemDraft.displayName.trim();
-    const normalizedUrl = itemDraft.url.trim();
-    const parsedSortOrder = Number.parseInt(itemDraft.sortOrder, 10);
+    const writePayload = resolveItemWritePayload(itemDraft);
 
-    if (normalizedDisplayName.length == 0) {
-      toast.error("Informe o nome de exibição do link.");
+    if ("errorMessage" in writePayload) {
+      toast.error(writePayload.errorMessage);
       return;
-    }
-
-    if (!isValidPublicLinkUrl(normalizedUrl)) {
-      toast.error("Informe uma URL absoluta válida começando com http:// ou https://.");
-      return;
-    }
-
-    if (Number.isNaN(parsedSortOrder)) {
-      toast.error("Informe uma ordem válida para o link.");
-      return;
-    }
-
-    const normalizedFilters = itemDraft.filters.map((filter) => ({
-      championship_id: filter.championshipId.trim(),
-      season_year: filter.seasonYear.trim(),
-    }));
-
-    if (itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR) {
-      if (normalizedFilters.length == 0) {
-        toast.error("Adicione ao menos um filtro de campeonato e ano para esse link.");
-        return;
-      }
-
-      if (
-        normalizedFilters.some(
-          (filter) => filter.championship_id.length == 0 || filter.season_year.length == 0,
-        )
-      ) {
-        toast.error("Preencha campeonato e ano em todos os filtros do link.");
-        return;
-      }
     }
 
     setSavingItem(true);
 
     try {
       if (isAwsBackendEnabled()) {
-        const itemInput: PublicLinkItemWriteInput = {
-          sectionId: itemDraft.sectionId,
-          displayName: normalizedDisplayName,
-          url: normalizedUrl,
-          sortOrder: parsedSortOrder,
-          isActive: itemDraft.isActive,
-          filterMode: itemDraft.filterMode,
-          filters:
-            itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
-              ? normalizedFilters.map((filter) => ({
-                  championshipId: filter.championship_id,
-                  seasonYear: Number.parseInt(filter.season_year, 10),
-                }))
-              : [],
-        };
-
         if (itemDraft.id) {
-          await updatePublicLinkItemFromApi(itemDraft.id, itemInput);
+          await updatePublicLinkItemFromApi(itemDraft.id, writePayload.input);
         } else {
-          await createPublicLinkItemFromApi(itemInput);
+          await createPublicLinkItemFromApi(writePayload.input);
         }
       } else {
-        const { error } = await supabase.rpc("upsert_public_link_item", {
-          _item_id: itemDraft.id,
-          _section_id: itemDraft.sectionId,
-          _display_name: normalizedDisplayName,
-          _url: normalizedUrl,
-          _sort_order: parsedSortOrder,
-          _is_active: itemDraft.isActive,
-          _filter_mode: itemDraft.filterMode,
-          _filters:
-            itemDraft.filterMode == PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR
-              ? normalizedFilters.map((filter) => ({
-                  championship_id: filter.championship_id,
-                  season_year: Number.parseInt(filter.season_year, 10),
-                }))
-              : [],
-        });
+        const { error } = await supabase.rpc("upsert_public_link_item", writePayload.supabaseInput);
 
         if (error) {
           toast.error(error.message);

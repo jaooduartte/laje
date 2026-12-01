@@ -73,4 +73,28 @@ describe("sports administration API", () => {
       error: new Error("Falha da API"),
     });
   });
+
+  it("preserves messages from rejected API error objects", async () => {
+    lajeApiRequestMock.mockRejectedValue({ message: "Permissão negada" });
+
+    await expect(updateAwsSportDefaultMatchDuration("sport-1", 45)).resolves.toEqual({
+      error: new Error("Permissão negada"),
+    });
+  });
+
+  it("uses a readable fallback for unexpected API error values", async () => {
+    lajeApiRequestMock.mockRejectedValue({ code: "NETWORK_FAILURE" });
+
+    await expect(updateAwsSportDefaultMatchDuration("sport-1", 45)).resolves.toEqual({
+      error: new Error("Ocorreu um erro inesperado ao acessar a API."),
+    });
+  });
+
+  it("preserves rejected string errors", async () => {
+    lajeApiRequestMock.mockRejectedValue("Falha inesperada");
+
+    await expect(updateAwsSportDefaultMatchDuration("sport-1", 45)).resolves.toEqual({
+      error: new Error("Falha inesperada"),
+    });
+  });
 });

@@ -43,10 +43,10 @@ import {
 } from "@/lib/championship";
 
 interface Props {
-  teams: Team[];
-  isLoading?: boolean;
-  onRefetch: () => void;
-  canManageTeams?: boolean;
+  readonly teams: Team[];
+  readonly isLoading?: boolean;
+  readonly onRefetch: () => void;
+  readonly canManageTeams?: boolean;
 }
 
 const TEAM_CITY_OPTIONS = ["Joinville", "Blumenau", "Jaraguá do Sul"] as const;
@@ -93,6 +93,10 @@ function resolveTeamDivisionBySelection(selection: TeamDivisionSelection): TeamD
   return TeamDivision.DIVISAO_ACESSO;
 }
 
+function isTeamInactive(team: Team): boolean {
+  return team.is_active === false;
+}
+
 export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams = true }: Props) {
   const [name, setName] = useState("");
   const [city, setCity] = useState("Joinville");
@@ -124,11 +128,11 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
         return false;
       }
 
-      if (statusFilter == ACTIVE_TEAMS_STATUS_FILTER && team.is_active == false) {
+      if (statusFilter == ACTIVE_TEAMS_STATUS_FILTER && isTeamInactive(team)) {
         return false;
       }
 
-      if (statusFilter == INACTIVE_TEAMS_STATUS_FILTER && team.is_active != false) {
+      if (statusFilter == INACTIVE_TEAMS_STATUS_FILTER && !isTeamInactive(team)) {
         return false;
       }
 
@@ -247,7 +251,7 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
       return;
     }
 
-    const nextIsActive = team.is_active == false;
+    const nextIsActive = isTeamInactive(team);
     setTogglingTeamId(team.id);
 
     try {
@@ -396,7 +400,7 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {filteredTeams.map((team) => {
             const shouldDimInactiveTeam =
-              statusFilter == ALL_TEAMS_STATUS_FILTER && team.is_active == false;
+              statusFilter == ALL_TEAMS_STATUS_FILTER && isTeamInactive(team);
 
             return (
               <div
@@ -413,9 +417,9 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
                         {resolveTeamDivisionLabel(team.division)}
                       </AppBadge>
                       <AppBadge
-                        tone={team.is_active != false ? AppBadgeTone.EMERALD : AppBadgeTone.RED}
+                        tone={isTeamInactive(team) ? AppBadgeTone.RED : AppBadgeTone.EMERALD}
                       >
-                        {team.is_active != false ? "Ativa" : "Inativa"}
+                        {isTeamInactive(team) ? "Inativa" : "Ativa"}
                       </AppBadge>
                     </div>
                   </div>
@@ -444,7 +448,7 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
                           </DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => handleToggleTeamActive(team)}>
                             <Power className="mr-2 h-4 w-4" />
-                            {team.is_active != false ? "Inativar" : "Ativar"}
+                            {isTeamInactive(team) ? "Ativar" : "Inativar"}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"

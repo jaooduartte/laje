@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -208,6 +208,20 @@ describe("AdminLinks", () => {
     toastSuccessMock.mockReset();
   });
 
+  it("não salva link sem nome de exibição", () => {
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar link na seção Fotos" }));
+    fireEvent.change(screen.getByLabelText("Nome de exibição"), {
+      target: { value: "   " },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar link" }));
+
+    expect(toastErrorMock).toHaveBeenCalledWith("Informe o nome de exibição do link.");
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
   it("não salva link com URL inválida", () => {
     render(<AdminLinks championships={championships} canManageLinks />);
 
@@ -312,6 +326,31 @@ describe("AdminLinks", () => {
       }),
     );
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it("identifica filtros de links cujo campeonato foi removido", () => {
+    publicLinkSectionsState.current = [
+      buildSection({
+        public_link_items: [
+          buildItem({
+            filter_mode: PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR,
+            public_link_item_filters: [
+              {
+                id: "filter-1",
+                public_link_item_id: "item-1",
+                championship_id: "removed-championship",
+                season_year: 2025,
+                created_at: "2026-01-01T00:00:00.000Z",
+              },
+            ],
+          }),
+        ],
+      }),
+    ];
+
+    render(<AdminLinks championships={championships} canManageLinks={false} />);
+
+    expect(screen.getByText("Campeonato removido • 2025")).toBeInTheDocument();
   });
 
   it("exibe a falha da API sem deixar a criação do link rejeitada", async () => {
@@ -557,5 +596,211 @@ describe("AdminLinks", () => {
       }),
     );
     expect(rpcMock).toHaveBeenNthCalledWith(2, "delete_public_link_item", { _item_id: "item-1" });
+  });
+
+  it("atualiza uma seção existente pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    updatePublicLinkSectionFromApiMock.mockResolvedValue(buildSection());
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações da seção Fotos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar seção" }));
+    fireEvent.change(screen.getByLabelText("Nome da seção"), {
+      target: { value: "Álbuns" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    });
+
+    await waitFor(() =>
+      expect(updatePublicLinkSectionFromApiMock).toHaveBeenCalledWith(
+        "section-1",
+        expect.objectContaining({ name: "Álbuns" }),
+      ),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Seção atualizada.");
+  });
+
+  it("atualiza um link existente pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    updatePublicLinkItemFromApiMock.mockResolvedValue(buildItem());
+    publicLinkSectionsState.current = [
+      buildSection({
+        public_link_items: [
+          buildItem({
+            filter_mode: PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR,
+            public_link_item_filters: [
+              {
+                id: "filter-1",
+                public_link_item_id: "item-1",
+                championship_id: championships[0]!.id,
+                season_year: 2026,
+                created_at: "2026-01-01T00:00:00.000Z",
+              },
+            ],
+          }),
+        ],
+      }),
+    ];
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações do link Fotos 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Nome de exibição"), {
+      target: { value: "Fotos atualizadas" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    });
+
+    await waitFor(() =>
+      expect(updatePublicLinkItemFromApiMock).toHaveBeenCalledWith(
+        "item-1",
+        expect.objectContaining({
+          displayName: "Fotos atualizadas",
+          filterMode: PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR,
+          filters: [{ championshipId: championships[0]!.id, seasonYear: 2026 }],
+        }),
+      ),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Link atualizado.");
+  });
+
+  it("duplica uma seção e seus links pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    createPublicLinkSectionFromApiMock.mockResolvedValue(buildSection({ id: "section-copy" }));
+    createPublicLinkItemFromApiMock.mockResolvedValue(buildItem({ id: "item-copy" }));
+    publicLinkSectionsState.current = [
+      buildSection({
+        public_link_items: [
+          buildItem({
+            filter_mode: PublicLinkFilterMode.BY_CHAMPIONSHIP_YEAR,
+            public_link_item_filters: [
+              {
+                id: "filter-1",
+                public_link_item_id: "item-1",
+                championship_id: championships[0]!.id,
+                season_year: 2026,
+                created_at: "2026-01-01T00:00:00.000Z",
+              },
+            ],
+          }),
+        ],
+      }),
+    ];
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações da seção Fotos" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicar seção" }));
+    });
+
+    expect(createPublicLinkSectionFromApiMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Fotos (cópia)" }),
+    );
+    expect(createPublicLinkItemFromApiMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionId: "section-copy",
+        filters: [{ championshipId: championships[0]!.id, seasonYear: 2026 }],
+      }),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Seção duplicada.");
+  });
+
+  it("duplica uma seção e seus links pela RPC no deployment Supabase", async () => {
+    rpcMock.mockImplementation(async (functionName: string) =>
+      functionName === "upsert_public_link_section"
+        ? { data: "section-copy", error: null }
+        : { data: null, error: null },
+    );
+    publicLinkSectionsState.current = [buildSection({ public_link_items: [buildItem()] })];
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações da seção Fotos" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicar seção" }));
+    });
+
+    await waitFor(() =>
+      expect(rpcMock).toHaveBeenNthCalledWith(
+        2,
+        "upsert_public_link_item",
+        expect.objectContaining({
+          _item_id: null,
+          _section_id: "section-copy",
+          _display_name: "Fotos 2026",
+        }),
+      ),
+    );
+    expect(rpcMock).toHaveBeenNthCalledWith(
+      1,
+      "upsert_public_link_section",
+      expect.objectContaining({ _section_id: null, _name: "Fotos (cópia)" }),
+    );
+    expect(toastSuccessMock).toHaveBeenCalledWith("Seção duplicada.");
+  });
+
+  it("exclui seção vazia e link pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    deletePublicLinkSectionFromApiMock.mockResolvedValue(undefined);
+    deletePublicLinkItemFromApiMock.mockResolvedValue(undefined);
+    publicLinkSectionsState.current = [
+      buildSection({ public_link_items: [buildItem()] }),
+      buildSection({ id: "section-2", name: "Vazia", sort_order: 2 }),
+    ];
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações da seção Vazia" }));
+    const sectionDeleteButtons = screen.getAllByRole("button", { name: "Excluir seção" });
+    fireEvent.click(sectionDeleteButtons[1]!);
+    const sectionConfirmButtons = screen.getAllByRole("button", { name: "Excluir seção" });
+    await act(async () => {
+      fireEvent.click(sectionConfirmButtons[sectionConfirmButtons.length - 1]!);
+    });
+
+    await waitFor(() =>
+      expect(deletePublicLinkSectionFromApiMock).toHaveBeenCalledWith("section-2"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ações do link Fotos 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Excluir link" }));
+    });
+
+    await waitFor(() => expect(deletePublicLinkItemFromApiMock).toHaveBeenCalledWith("item-1"));
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Link excluído.");
+  });
+
+  it("move um link pela API no deployment AWS", async () => {
+    isAwsBackendEnabledMock.mockReturnValue(true);
+    updatePublicLinkItemFromApiMock.mockResolvedValue(buildItem());
+    publicLinkSectionsState.current = [
+      buildSection({ public_link_items: [buildItem()] }),
+      buildSection({ id: "section-2", name: "Regulamentos", sort_order: 2 }),
+    ];
+
+    render(<AdminLinks championships={championships} canManageLinks />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ações do link Fotos 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mover de seção" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mover link" }));
+    });
+
+    expect(updatePublicLinkItemFromApiMock).toHaveBeenCalledWith(
+      "item-1",
+      expect.objectContaining({ sectionId: "section-2", sortOrder: 1 }),
+    );
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Link movido.");
   });
 });

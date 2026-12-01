@@ -13,7 +13,23 @@ interface WalkoverConfigurationInput {
 }
 
 function toError(error: unknown): Error {
-  return error instanceof Error ? error : new Error(String(error));
+  if (error instanceof Error) {
+    return error;
+  }
+
+  if (typeof error === "string") {
+    return new Error(error);
+  }
+
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = error.message;
+
+    if (typeof message === "string" && message.length > 0) {
+      return new Error(message);
+    }
+  }
+
+  return new Error("Ocorreu um erro inesperado ao acessar a API.");
 }
 
 export async function updateAwsSportDefaultMatchDuration(

@@ -9,12 +9,14 @@ const {
   mockSetPreferredThemeMode,
   mockToastError,
   mockToastSuccess,
+  mockUseAuth,
 } = vi.hoisted(() => ({
   mockGetDedicatedCurrentAdminAccount: vi.fn(),
   mockUpdateDedicatedCurrentAdminAccount: vi.fn(),
   mockSetPreferredThemeMode: vi.fn(),
   mockToastError: vi.fn(),
   mockToastSuccess: vi.fn(),
+  mockUseAuth: vi.fn(),
 }));
 
 vi.mock("@/components/theme/AutomaticThemeProvider", () => ({
@@ -22,7 +24,7 @@ vi.mock("@/components/theme/AutomaticThemeProvider", () => ({
 }));
 
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ authSource: "laje-api", accessToken: "access-token" }),
+  useAuth: mockUseAuth,
 }));
 
 vi.mock("@/integrations/laje-api/auth", () => ({
@@ -53,6 +55,9 @@ const currentAccount = {
 
 describe("AdminAccount with laje-api", () => {
   beforeEach(() => {
+    mockUseAuth
+      .mockReset()
+      .mockReturnValue({ authSource: "laje-api", accessToken: "access-token" });
     mockGetDedicatedCurrentAdminAccount.mockResolvedValue(currentAccount);
     mockUpdateDedicatedCurrentAdminAccount.mockResolvedValue(currentAccount);
   });
@@ -96,5 +101,47 @@ describe("AdminAccount with laje-api", () => {
     );
     expect(mockSetPreferredThemeMode).toHaveBeenCalledWith(ThemeMode.DARK);
     expect(mockToastSuccess).toHaveBeenCalledWith("Alterações salvas com sucesso.");
+  });
+
+  it("shows a readable message when the dedicated account cannot be loaded", async () => {
+    mockGetDedicatedCurrentAdminAccount.mockRejectedValue("Falha inesperada");
+
+    render(<AdminAccount canManageAccount />);
+
+    expect(
+      await screen.findByText("Não foi possível carregar a conta administrativa atual."),
+    ).toBeInTheDocument();
+    expect(mockToastError).toHaveBeenCalledWith("Não foi possível carregar sua conta.");
+  });
+
+  it("does not request account data without a dedicated access token", async () => {
+    mockUseAuth.mockReturnValue({ authSource: "laje-api", accessToken: null });
+
+    render(<AdminAccount canManageAccount />);
+
+    expect(
+      await screen.findByText("Não foi possível carregar a conta administrativa atual."),
+    ).toBeInTheDocument();
+    expect(mockGetDedicatedCurrentAdminAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps the form available and reports a dedicated account update failure", async () => {
+    mockUpdateDedicatedCurrentAdminAccount.mockRejectedValue(new Error("API indisponível."));
+
+    render(<AdminAccount canManageAccount />);
+
+    fireEvent.change(await screen.findByLabelText("Nome"), {
+      target: { value: "Nome atualizado" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() =>
+      expect(mockUpdateDedicatedCurrentAdminAccount).toHaveBeenCalledWith(
+        { name: "Nome atualizado" },
+        "access-token",
+      ),
+    );
+    expect(mockToastError).toHaveBeenCalledWith("API indisponível.");
+    expect(screen.getByDisplayValue("Nome atualizado")).toBeInTheDocument();
   });
 });

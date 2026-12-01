@@ -167,4 +167,22 @@ describe("AutomaticThemeProvider", () => {
     expect(screen.getByTestId("preferred-theme-mode-value")).toHaveTextContent(ThemeMode.DARK);
     expect(screen.getByTestId("theme-mode-value")).toHaveTextContent(ThemeMode.DARK);
   });
+
+  it("falls back to automatic mode when the dedicated account request fails", async () => {
+    mockUseAuth.mockReturnValue({
+      authSource: "laje-api",
+      accessToken: "access-token",
+      user: { id: "admin-user-id", email: null },
+    });
+    mockGetDedicatedCurrentAdminAccount.mockRejectedValue(new Error("API indisponível."));
+
+    await renderProvider();
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockGetDedicatedCurrentAdminAccount).toHaveBeenCalledWith("access-token");
+    expect(screen.getByTestId("preferred-theme-mode-value")).toHaveTextContent(ThemeMode.AUTO);
+  });
 });
