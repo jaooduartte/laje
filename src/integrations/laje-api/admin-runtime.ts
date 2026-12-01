@@ -49,6 +49,73 @@ interface AdminLogApiRow {
   createdAt: string;
 }
 
+export interface AwsAdminUserCreateInput {
+  name: string;
+  loginIdentifier: string;
+  profileId: string;
+}
+
+interface AdminUserCreateResponse {
+  userId: string;
+}
+
+export async function createAdminUserFromApi(input: AwsAdminUserCreateInput): Promise<string> {
+  const response = await lajeApiRequest<DataResponse<AdminUserCreateResponse>>(
+    "/admin-runtime/users",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+
+  return response.data.userId;
+}
+
+export async function deleteAdminUsersFromApi(targetUserIds: string[]): Promise<number> {
+  const response = await lajeApiRequest<DataResponse<{ deletedCount: number }>>(
+    "/admin-runtime/users",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ targetUserIds }),
+    },
+  );
+
+  return response.data.deletedCount;
+}
+
+export async function resetAdminUsersPasswordSetupFromApi(
+  targetUserIds: string[],
+): Promise<number> {
+  const response = await lajeApiRequest<DataResponse<{ resetCount: number }>>(
+    "/admin-runtime/users/password-setup/reset",
+    {
+      method: "POST",
+      body: JSON.stringify({ targetUserIds }),
+    },
+  );
+
+  return response.data.resetCount;
+}
+
+export interface AwsAdminUserUpdateInput {
+  name?: string;
+  profileId?: string;
+  newPassword?: string;
+}
+
+export async function updateAdminUserFromApi(
+  userId: string,
+  updates: AwsAdminUserUpdateInput,
+): Promise<void> {
+  await lajeApiRequest<DataResponse<{ updated: boolean }>>(
+    `/admin-runtime/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    },
+  );
+}
+
 export async function fetchAdminDirectoryFromApi(): Promise<{
   users: AdminUser[];
   profiles: AdminProfile[];

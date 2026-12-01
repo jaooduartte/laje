@@ -7,10 +7,7 @@ import type { BracketDaySchedule } from "@/domain/championship-brackets/champion
 import { ChampionshipStatus } from "@/lib/enums";
 
 const componentSource = readFileSync(
-  resolve(
-    process.cwd(),
-    "src/components/admin/AdminOperationalScheduleIntervals.tsx",
-  ),
+  resolve(process.cwd(), "src/components/admin/AdminOperationalScheduleIntervals.tsx"),
   "utf8",
 );
 
@@ -29,9 +26,11 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/domain/championship-brackets/championshipBracket.repository", () => ({
-  applyOperationalScheduleInterval: (...args: unknown[]) => applyOperationalScheduleIntervalMock(...args),
+  applyOperationalScheduleInterval: (...args: unknown[]) =>
+    applyOperationalScheduleIntervalMock(...args),
   getBracketDaySchedules: (...args: unknown[]) => getBracketDaySchedulesMock(...args),
-  previewOperationalScheduleInterval: (...args: unknown[]) => previewOperationalScheduleIntervalMock(...args),
+  previewOperationalScheduleInterval: (...args: unknown[]) =>
+    previewOperationalScheduleIntervalMock(...args),
 }));
 
 const day: BracketDaySchedule = {
@@ -39,49 +38,83 @@ const day: BracketDaySchedule = {
   event_date: "2026-09-05",
   start_time: "08:00:00",
   end_time: "18:00:00",
-  breaks: [{
-    id: "general-break",
-    bracket_day_id: "day-1",
-    break_start_time: "12:00:00",
-    break_end_time: "13:00:00",
-    position: 1,
-    scope_type: "ALL_COURTS",
-    bracket_court_id: null,
-  }],
-  courts: [
-    { id: "court-1", court_group_id: "court-group-1", name: "Quadra 1", position: 1, location_name: "Ginásio", label: "Ginásio • Quadra 1" },
-    { id: "court-2", court_group_id: "court-group-2", name: "Quadra 2", position: 2, location_name: "Ginásio", label: "Ginásio • Quadra 2" },
+  breaks: [
+    {
+      id: "general-break",
+      bracket_day_id: "day-1",
+      break_start_time: "12:00:00",
+      break_end_time: "13:00:00",
+      position: 1,
+      scope_type: "ALL_COURTS",
+      bracket_court_id: null,
+    },
   ],
-  locations: [{
-    id: "location-1",
-    location_group_id: "location-group-1",
-    name: "Ginásio",
-    position: 1,
-    courts: [
-      { id: "court-1", court_group_id: "court-group-1", name: "Quadra 1", position: 1, location_name: "Ginásio", label: "Ginásio • Quadra 1" },
-      { id: "court-2", court_group_id: "court-group-2", name: "Quadra 2", position: 2, location_name: "Ginásio", label: "Ginásio • Quadra 2" },
-    ],
-  }],
+  courts: [
+    {
+      id: "court-1",
+      court_group_id: "court-group-1",
+      name: "Quadra 1",
+      position: 1,
+      location_name: "Ginásio",
+      label: "Ginásio • Quadra 1",
+    },
+    {
+      id: "court-2",
+      court_group_id: "court-group-2",
+      name: "Quadra 2",
+      position: 2,
+      location_name: "Ginásio",
+      label: "Ginásio • Quadra 2",
+    },
+  ],
+  locations: [
+    {
+      id: "location-1",
+      location_group_id: "location-group-1",
+      name: "Ginásio",
+      position: 1,
+      courts: [
+        {
+          id: "court-1",
+          court_group_id: "court-group-1",
+          name: "Quadra 1",
+          position: 1,
+          location_name: "Ginásio",
+          label: "Ginásio • Quadra 1",
+        },
+        {
+          id: "court-2",
+          court_group_id: "court-group-2",
+          name: "Quadra 2",
+          position: 2,
+          location_name: "Ginásio",
+          label: "Ginásio • Quadra 2",
+        },
+      ],
+    },
+  ],
 };
 
 const preview = {
   revision: 4,
   blockers: [],
-  timeline: [{
-    item_id: "match-1",
-    item_type: "MATCH" as const,
-    match_status: "FINISHED",
-    location_name: "Ginásio",
-    court_name: "Quadra 1",
-    label: "Atlética A × Atlética B",
-    original_start_time: "2026-09-05T12:30:00-03:00",
-    original_end_time: "2026-09-05T13:10:00-03:00",
-    start_time: "2026-09-05T13:00:00-03:00",
-    end_time: "2026-09-05T13:40:00-03:00",
-    queue_position: 3,
-    scheduled_slot: 3,
-    is_displaced: true,
-  }],
+  timeline: [
+    {
+      item_id: "match-1",
+      item_type: "MATCH" as const,
+      match_status: "FINISHED",
+      location_name: "Ginásio",
+      court_name: "Quadra 1",
+      label: "Atlética A × Atlética B",
+      original_start_time: "2026-09-05T12:30:00-03:00",
+      original_end_time: "2026-09-05T13:10:00-03:00",
+      start_time: "2026-09-05T13:00:00-03:00",
+      end_time: "2026-09-05T13:40:00-03:00",
+      queue_position: 3,
+      scheduled_slot: 3,
+      is_displaced: true,
+    },
+  ],
   breaks_before: [],
   breaks_after: [],
   day_end_before: "2026-09-05T18:00:00-03:00",
@@ -136,7 +169,9 @@ describe("AdminOperationalScheduleIntervals", () => {
     renderComponent();
 
     expect(await screen.findByText("Locais e intervalos")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Intervalo geral" }));
+    const generalIntervalButton = screen.getByRole("button", { name: "Intervalo geral" });
+    await waitFor(() => expect(generalIntervalButton).toBeEnabled());
+    fireEvent.click(generalIntervalButton);
     fireEvent.change(screen.getByLabelText("Início"), { target: { value: "14:00" } });
     fireEvent.change(screen.getByLabelText("Fim"), { target: { value: "14:20" } });
     fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));

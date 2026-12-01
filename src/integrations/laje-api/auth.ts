@@ -1,5 +1,10 @@
 import type { AdminLoginState } from "@/domain/admin-users/adminUser.types";
-import { AdminPanelPermissionLevel, AdminPanelRole, AdminUserPasswordStatus } from "@/lib/enums";
+import {
+  AdminPanelPermissionLevel,
+  AdminPanelRole,
+  AdminUserPasswordStatus,
+  ThemeMode,
+} from "@/lib/enums";
 import { lajeApiRequest, setLajeApiAccessToken } from "./client";
 
 export interface DedicatedAuthPermission {
@@ -9,7 +14,11 @@ export interface DedicatedAuthPermission {
 
 export interface DedicatedAuthUser {
   id: string;
+  name: string;
+  loginIdentifier: string;
   email: string | null;
+  passwordStatus: AdminUserPasswordStatus;
+  themeModePreference: ThemeMode;
   role: AdminPanelRole | null;
   profile: {
     id: string;
@@ -17,6 +26,13 @@ export interface DedicatedAuthUser {
   } | null;
   permissions: DedicatedAuthPermission[];
   canAccessAdminPanel: boolean;
+}
+
+export interface DedicatedAuthAccountUpdate {
+  name?: string;
+  loginIdentifier?: string;
+  newPassword?: string;
+  themeModePreference?: ThemeMode;
 }
 
 export interface DedicatedAuthSession {
@@ -33,6 +49,32 @@ interface DataResponse<DataType> {
 interface LoginStateResponse {
   loginIdentifier: string;
   passwordStatus: AdminUserPasswordStatus;
+}
+
+export async function getDedicatedCurrentAdminAccount(accessToken: string) {
+  const response = await lajeApiRequest<DataResponse<DedicatedAuthUser>>(
+    "/auth/me",
+    {},
+    accessToken,
+  );
+
+  return response.data;
+}
+
+export async function updateDedicatedCurrentAdminAccount(
+  updates: DedicatedAuthAccountUpdate,
+  accessToken: string,
+) {
+  const response = await lajeApiRequest<DataResponse<DedicatedAuthUser>>(
+    "/auth/me",
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    },
+    accessToken,
+  );
+
+  return response.data;
 }
 
 function applyDedicatedAccessToken(session: DedicatedAuthSession): DedicatedAuthSession {
