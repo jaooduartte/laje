@@ -35,6 +35,7 @@ import {
   isDedicatedSportsCoreEnabled,
   saveSportsCoreScoreSheetAwards,
   updateSportsCoreScoreSheetReviewState,
+  updateSportsCoreMatchRepresentationMode,
 } from "@/integrations/laje-api/sports-core";
 import { shouldRenderIndividualSessions } from "@/components/admin/adminMatchesPagination.utils";
 import {
@@ -7152,7 +7153,21 @@ export function AdminMatches({
       }
 
       if (didChangeRepresentationMode && !shouldUpdateScheduledMatchSetup) {
-        matchUpdatePayload.manual_representation_mode = editingMatchDraft.manualRepresentationMode;
+        if (isDedicatedSportsCoreEnabled()) {
+          try {
+            await updateSportsCoreMatchRepresentationMode(
+              editingMatchId,
+              editingMatchDraft.manualRepresentationMode,
+            );
+          } catch (error) {
+            setSavingEditingMatch(false);
+            toast.error(resolveAdminMatchesOperationalErrorMessage(error));
+            return;
+          }
+        } else {
+          matchUpdatePayload.manual_representation_mode =
+            editingMatchDraft.manualRepresentationMode;
+        }
       }
     }
 
