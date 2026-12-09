@@ -65,6 +65,11 @@ const {
   saveTieBreakResolutionMock,
   updateBracketDayScheduleMock,
   updateScheduledMatchLogisticsMock,
+  updateSportsCoreMatchRepresentationModeMock,
+  isDedicatedSportsCoreEnabledMock,
+  getSportsCoreScoreSheetAwardsContextMock,
+  saveSportsCoreScoreSheetAwardsMock,
+  updateSportsCoreScoreSheetReviewStateMock,
   supabaseChannelMock,
   individualEventsState,
 } = vi.hoisted(() => ({
@@ -89,6 +94,11 @@ const {
   saveTieBreakResolutionMock: vi.fn(),
   updateBracketDayScheduleMock: vi.fn(),
   updateScheduledMatchLogisticsMock: vi.fn(),
+  updateSportsCoreMatchRepresentationModeMock: vi.fn(),
+  isDedicatedSportsCoreEnabledMock: vi.fn(),
+  getSportsCoreScoreSheetAwardsContextMock: vi.fn(),
+  saveSportsCoreScoreSheetAwardsMock: vi.fn(),
+  updateSportsCoreScoreSheetReviewStateMock: vi.fn(),
   individualEventsState: {
     current: {
       sessions: [] as ChampionshipIndividualSession[],
@@ -108,6 +118,18 @@ vi.mock("sonner", () => ({
     success: toastSuccessMock,
     error: toastErrorMock,
   },
+}));
+
+vi.mock("@/integrations/laje-api/sports-core", () => ({
+  getSportsCoreScoreSheetAwardsContext: (...args: unknown[]) =>
+    getSportsCoreScoreSheetAwardsContextMock(...args),
+  isDedicatedSportsCoreEnabled: (...args: unknown[]) => isDedicatedSportsCoreEnabledMock(...args),
+  saveSportsCoreScoreSheetAwards: (...args: unknown[]) =>
+    saveSportsCoreScoreSheetAwardsMock(...args),
+  updateSportsCoreScoreSheetReviewState: (...args: unknown[]) =>
+    updateSportsCoreScoreSheetReviewStateMock(...args),
+  updateSportsCoreMatchRepresentationMode: (...args: unknown[]) =>
+    updateSportsCoreMatchRepresentationModeMock(...args),
 }));
 
 vi.mock("@/components/SportFilter", () => ({
@@ -610,6 +632,11 @@ describe("AdminMatches score sheet review", () => {
     saveTieBreakResolutionMock.mockReset();
     updateBracketDayScheduleMock.mockReset();
     updateScheduledMatchLogisticsMock.mockReset();
+    updateSportsCoreMatchRepresentationModeMock.mockReset();
+    isDedicatedSportsCoreEnabledMock.mockReset();
+    getSportsCoreScoreSheetAwardsContextMock.mockReset();
+    saveSportsCoreScoreSheetAwardsMock.mockReset();
+    updateSportsCoreScoreSheetReviewStateMock.mockReset();
     individualEventsState.current = { sessions: [] };
     supabaseChannelMock.on.mockClear();
     supabaseChannelMock.subscribe.mockClear();
@@ -625,6 +652,11 @@ describe("AdminMatches score sheet review", () => {
     saveTieBreakResolutionMock.mockResolvedValue({ data: null, error: null });
     updateBracketDayScheduleMock.mockResolvedValue({ error: null });
     updateScheduledMatchLogisticsMock.mockResolvedValue({ error: null });
+    updateSportsCoreMatchRepresentationModeMock.mockResolvedValue(undefined);
+    isDedicatedSportsCoreEnabledMock.mockReturnValue(false);
+    getSportsCoreScoreSheetAwardsContextMock.mockResolvedValue({});
+    saveSportsCoreScoreSheetAwardsMock.mockResolvedValue(undefined);
+    updateSportsCoreScoreSheetReviewStateMock.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -4040,6 +4072,110 @@ describe("AdminMatches score sheet review", () => {
     });
 
     expect(updateScheduledMatchLogisticsMock).not.toHaveBeenCalled();
+  });
+
+  it("usa a LAJE API para alterar a CO de um jogo realocado no backend AWS", async () => {
+    isDedicatedSportsCoreEnabledMock.mockReturnValue(true);
+    listEditableMatchScheduleSlotsMock.mockResolvedValue({
+      data: buildEditableScheduleSlots("2026-04-11", 1),
+      error: null,
+    });
+
+    renderAdminMatches({
+      matches: [
+        buildMatch({
+          id: "aws-manual-relocation-co-match",
+          sport_id: "sport-1",
+          status: MatchStatus.SCHEDULED,
+          court_name: "Quadra 1",
+          start_time: "2026-04-11T19:17:00+00:00",
+          queue_position: 24,
+          scheduled_slot: 24,
+          is_manual_schedule_override: true,
+          home_team: buildTeam({ id: "aws-manual-co-home", name: "CASA AWS CO" }),
+          away_team: buildTeam({
+            id: "aws-manual-co-away",
+            name: "VISITANTE AWS CO",
+          }),
+        }),
+      ],
+      estimatedStartTimeByMatchId: {
+        "aws-manual-relocation-co-match": "19:17",
+      },
+    });
+
+    fireEvent.pointerDown(
+      await screen.findByLabelText("Ações do jogo CASA AWS CO x VISITANTE AWS CO"),
+    );
+    const matchCardContainer = getMatchCardContainerByTeamName("CASA AWS CO");
+    clickFirstMenuItemInMatchCard(matchCardContainer, "Editar");
+
+    fireEvent.click(
+      await screen.findByRole("switch", {
+        name: "Forçar representação da CO",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(updateSportsCoreMatchRepresentationModeMock).toHaveBeenCalledWith(
+        "aws-manual-relocation-co-match",
+        MatchManualRepresentationMode.CO,
+      );
+    });
+
+    expect(updateScheduledMatchLogisticsMock).not.toHaveBeenCalled();
+    expect(supabaseUpdateCalls).toHaveLength(0);
+  });
+
+  it("apresenta erro da API e preserva o jogo se a representação da CO falhar", async () => {
+    isDedicatedSportsCoreEnabledMock.mockReturnValue(true);
+    updateSportsCoreMatchRepresentationModeMock.mockRejectedValue(new Error("Falha na API."));
+    listEditableMatchScheduleSlotsMock.mockResolvedValue({
+      data: buildEditableScheduleSlots("2026-04-11", 1),
+      error: null,
+    });
+
+    renderAdminMatches({
+      matches: [
+        buildMatch({
+          id: "aws-manual-relocation-co-error-match",
+          sport_id: "sport-1",
+          status: MatchStatus.SCHEDULED,
+          court_name: "Quadra 1",
+          start_time: "2026-04-11T19:17:00+00:00",
+          queue_position: 24,
+          scheduled_slot: 24,
+          is_manual_schedule_override: true,
+          home_team: buildTeam({ id: "aws-error-home", name: "CASA AWS ERRO" }),
+          away_team: buildTeam({ id: "aws-error-away", name: "VISITANTE AWS ERRO" }),
+        }),
+      ],
+      estimatedStartTimeByMatchId: {
+        "aws-manual-relocation-co-error-match": "19:17",
+      },
+    });
+
+    fireEvent.pointerDown(
+      await screen.findByLabelText("Ações do jogo CASA AWS ERRO x VISITANTE AWS ERRO"),
+    );
+    const matchCardContainer = getMatchCardContainerByTeamName("CASA AWS ERRO");
+    clickFirstMenuItemInMatchCard(matchCardContainer, "Editar");
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Forçar representação da CO" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(toastErrorMock).toHaveBeenCalledWith(expect.any(String));
+    });
+
+    expect(updateSportsCoreMatchRepresentationModeMock).toHaveBeenCalledWith(
+      "aws-manual-relocation-co-error-match",
+      MatchManualRepresentationMode.CO,
+    );
+    expect(updateScheduledMatchLogisticsMock).not.toHaveBeenCalled();
+    expect(supabaseUpdateCalls).toHaveLength(0);
   });
 
   it("mostra labels de origem da vaga ao editar jogo de mata-mata", async () => {

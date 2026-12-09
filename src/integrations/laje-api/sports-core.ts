@@ -1,4 +1,5 @@
 import { isAwsBackendEnabled } from "@/config/environment";
+import { MatchManualRepresentationMode } from "@/lib/enums";
 import type { MatchSetInput } from "@/domain/championship-brackets/championshipBracket.types";
 import type { Championship, ChampionshipSeasonSettings, Match, Standing } from "@/lib/types";
 import { lajeApiRequest } from "./client";
@@ -341,6 +342,16 @@ export async function updateSportsCoreScoreSheetReviewState(
       body: JSON.stringify({ matchIds, reviewed }),
     },
   );
+}
+
+export async function updateSportsCoreMatchRepresentationMode(
+  matchId: string,
+  representationMode: MatchManualRepresentationMode,
+): Promise<void> {
+  await lajeApiRequest<DataResponse<unknown>>(`/matches/${matchId}/representation-mode`, {
+    method: "PATCH",
+    body: JSON.stringify({ representationMode }),
+  });
 }
 
 function createMatchesSearch(
