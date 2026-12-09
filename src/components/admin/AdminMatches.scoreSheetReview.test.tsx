@@ -120,17 +120,22 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@/integrations/laje-api/sports-core", () => ({
-  getSportsCoreScoreSheetAwardsContext: (...args: unknown[]) =>
-    getSportsCoreScoreSheetAwardsContextMock(...args),
-  isDedicatedSportsCoreEnabled: (...args: unknown[]) => isDedicatedSportsCoreEnabledMock(...args),
-  saveSportsCoreScoreSheetAwards: (...args: unknown[]) =>
-    saveSportsCoreScoreSheetAwardsMock(...args),
-  updateSportsCoreScoreSheetReviewState: (...args: unknown[]) =>
-    updateSportsCoreScoreSheetReviewStateMock(...args),
-  updateSportsCoreMatchRepresentationMode: (...args: unknown[]) =>
-    updateSportsCoreMatchRepresentationModeMock(...args),
-}));
+vi.mock("@/integrations/laje-api/sports-core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/integrations/laje-api/sports-core")>();
+
+  return {
+    ...actual,
+    getSportsCoreScoreSheetAwardsContext: (...args: unknown[]) =>
+      getSportsCoreScoreSheetAwardsContextMock(...args),
+    isDedicatedSportsCoreEnabled: (...args: unknown[]) => isDedicatedSportsCoreEnabledMock(...args),
+    saveSportsCoreScoreSheetAwards: (...args: unknown[]) =>
+      saveSportsCoreScoreSheetAwardsMock(...args),
+    updateSportsCoreScoreSheetReviewState: (...args: unknown[]) =>
+      updateSportsCoreScoreSheetReviewStateMock(...args),
+    updateSportsCoreMatchRepresentationMode: (...args: unknown[]) =>
+      updateSportsCoreMatchRepresentationModeMock(...args),
+  };
+});
 
 vi.mock("@/components/SportFilter", () => ({
   SportFilter: ({ onSelect }: { onSelect: (value: string | null) => void }) => (
