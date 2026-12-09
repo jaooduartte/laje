@@ -4161,9 +4161,7 @@ describe("AdminMatches score sheet review", () => {
     );
     const matchCardContainer = getMatchCardContainerByTeamName("CASA AWS ERRO");
     clickFirstMenuItemInMatchCard(matchCardContainer, "Editar");
-    fireEvent.click(
-      await screen.findByRole("switch", { name: "Forçar representação da CO" }),
-    );
+    fireEvent.click(await screen.findByRole("switch", { name: "Forçar representação da CO" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
     await waitFor(() => {

@@ -18,17 +18,11 @@ describe("updateSportsCoreMatchRepresentationMode", () => {
   });
 
   it("sends the selected representation mode through the LAJE API", async () => {
-    await updateSportsCoreMatchRepresentationMode(
-      "match-1",
-      MatchManualRepresentationMode.CO,
-    );
+    await updateSportsCoreMatchRepresentationMode("match-1", MatchManualRepresentationMode.CO);
 
-    expect(lajeApiRequestMock).toHaveBeenCalledWith(
-      "/matches/match-1/representation-mode",
-      {
-        method: "PATCH",
-        body: JSON.stringify({ representationMode: MatchManualRepresentationMode.CO }),
-      },
-    );
+    expect(lajeApiRequestMock).toHaveBeenCalledWith("/matches/match-1/representation-mode", {
+      method: "PATCH",
+      body: JSON.stringify({ representationMode: MatchManualRepresentationMode.CO }),
+    });
   });
 });
