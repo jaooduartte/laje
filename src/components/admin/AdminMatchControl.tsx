@@ -4624,7 +4624,7 @@ export function AdminMatchControl({
                     <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
                       <div className="flex items-center gap-2">
                         <Checkbox
-                          id={`match-penalty-shootout-${match.id}`}
+                          aria-labelledby={`match-penalty-shootout-label-${match.id}`}
                           checked={isPenaltyShootoutEnabled}
                           onCheckedChange={(checked) => {
                             if (checked) {
@@ -4678,12 +4678,12 @@ export function AdminMatchControl({
                           }}
                           disabled={!canManageScoreboard || isMatchCompletionLoading}
                         />
-                        <label
-                          htmlFor={`match-penalty-shootout-${match.id}`}
+                        <span
+                          id={`match-penalty-shootout-label-${match.id}`}
                           className="text-sm font-medium"
                         >
                           Decidido nos pênaltis
-                        </label>
+                        </span>
                       </div>
 
                       {isPenaltyShootoutEnabled ? (

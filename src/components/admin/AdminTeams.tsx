@@ -336,6 +336,7 @@ export function AdminTeams({ teams, isLoading = false, onRefetch, canManageTeams
         <div className="grid flex-1 grid-cols-1 gap-3 md:grid-cols-3">
           <Input
             type="search"
+            name="teamSearch"
             value={teamSearch}
             onChange={(event) => setTeamSearch(event.target.value)}
             placeholder="Buscar atlética por nome"

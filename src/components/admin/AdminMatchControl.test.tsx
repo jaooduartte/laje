@@ -2211,8 +2211,12 @@ describe("AdminMatchControl", () => {
     const penaltyShootoutCheckbox = screen.getByRole("checkbox", {
       name: "Decidido nos pênaltis",
     });
+    const penaltyShootoutLabel = screen.getByText("Decidido nos pênaltis");
 
     expect(penaltyShootoutCheckbox).toBeInTheDocument();
+    expect(penaltyShootoutLabel.id).not.toBe("");
+    expect(penaltyShootoutCheckbox).toHaveAttribute("aria-labelledby", penaltyShootoutLabel.id);
+    expect(penaltyShootoutCheckbox.closest("label")).toBeNull();
     fireEvent.click(penaltyShootoutCheckbox);
     fireEvent.change(screen.getAllByRole("spinbutton", { name: "Pênaltis de Society Casa" })[0], {
       target: { value: "4" },

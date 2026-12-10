@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
 import { Header } from "@/components/Header";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { Badge } from "@/components/ui/badge";
@@ -110,32 +110,30 @@ function HorizontalDashboardChart({
         </div>
       ) : (
         <ChartContainer config={chartConfig} className="h-[320px] w-full sm:h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} layout="vertical" margin={{ left: 0, right: 52, top: 6, bottom: 6 }}>
-              <CartesianGrid horizontal={false} />
-              <XAxis
-                type="number"
-                tickLine={false}
-                axisLine={false}
-                allowDecimals={false}
-                domain={[0, (dataMax: number) => Math.max(dataMax + 6, Math.ceil(dataMax * 1.15))]}
-              />
-              <YAxis
-                dataKey="team_name"
-                type="category"
-                tickLine={false}
-                axisLine={false}
-                width={98}
-                tick={{ fontSize: 12 }}
-              />
-              <Bar dataKey="value" radius={[0, 10, 10, 0]}>
-                <LabelList dataKey="value" position="right" className="fill-foreground text-xs font-semibold" />
-                {data.map((entry, index) => (
-                  <Cell key={`${entry.team_name}-${index}`} fill={RED_PALETTE[index % RED_PALETTE.length]} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <BarChart data={data} layout="vertical" margin={{ left: 0, right: 52, top: 6, bottom: 6 }}>
+            <CartesianGrid horizontal={false} />
+            <XAxis
+              type="number"
+              tickLine={false}
+              axisLine={false}
+              allowDecimals={false}
+              domain={[0, (dataMax: number) => Math.max(dataMax + 6, Math.ceil(dataMax * 1.15))]}
+            />
+            <YAxis
+              dataKey="team_name"
+              type="category"
+              tickLine={false}
+              axisLine={false}
+              width={98}
+              tick={{ fontSize: 12 }}
+            />
+            <Bar dataKey="value" radius={[0, 10, 10, 0]}>
+              <LabelList dataKey="value" position="right" className="fill-foreground text-xs font-semibold" />
+              {data.map((entry, index) => (
+                <Cell key={`${entry.team_name}-${index}`} fill={RED_PALETTE[index % RED_PALETTE.length]} />
+              ))}
+            </Bar>
+          </BarChart>
         </ChartContainer>
       )}
     </div>

@@ -138,6 +138,10 @@ describe("AdminTeams", () => {
     );
 
     expect(screen.getAllByText("Sem divisão (somente eventos)")).toHaveLength(2);
+    expect(screen.getByPlaceholderText("Buscar atlética por nome")).toHaveAttribute(
+      "name",
+      "teamSearch",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Sem divisão (somente eventos)" }));
     fireEvent.change(screen.getByPlaceholderText("Buscar atlética por nome"), {
       target: { value: "curitiba" },
