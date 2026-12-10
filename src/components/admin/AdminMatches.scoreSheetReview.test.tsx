@@ -66,6 +66,7 @@ const {
   updateBracketDayScheduleMock,
   updateScheduledMatchLogisticsMock,
   updateSportsCoreMatchRepresentationModeMock,
+  returnSportsCoreMatchToLiveMock,
   isDedicatedSportsCoreEnabledMock,
   getSportsCoreScoreSheetAwardsContextMock,
   saveSportsCoreScoreSheetAwardsMock,
@@ -95,6 +96,7 @@ const {
   updateBracketDayScheduleMock: vi.fn(),
   updateScheduledMatchLogisticsMock: vi.fn(),
   updateSportsCoreMatchRepresentationModeMock: vi.fn(),
+  returnSportsCoreMatchToLiveMock: vi.fn(),
   isDedicatedSportsCoreEnabledMock: vi.fn(),
   getSportsCoreScoreSheetAwardsContextMock: vi.fn(),
   saveSportsCoreScoreSheetAwardsMock: vi.fn(),
@@ -134,6 +136,7 @@ vi.mock("@/integrations/laje-api/sports-core", async (importOriginal) => {
       updateSportsCoreScoreSheetReviewStateMock(...args),
     updateSportsCoreMatchRepresentationMode: (...args: unknown[]) =>
       updateSportsCoreMatchRepresentationModeMock(...args),
+    returnSportsCoreMatchToLive: (...args: unknown[]) => returnSportsCoreMatchToLiveMock(...args),
   };
 });
 
@@ -638,6 +641,7 @@ describe("AdminMatches score sheet review", () => {
     updateBracketDayScheduleMock.mockReset();
     updateScheduledMatchLogisticsMock.mockReset();
     updateSportsCoreMatchRepresentationModeMock.mockReset();
+    returnSportsCoreMatchToLiveMock.mockReset();
     isDedicatedSportsCoreEnabledMock.mockReset();
     getSportsCoreScoreSheetAwardsContextMock.mockReset();
     saveSportsCoreScoreSheetAwardsMock.mockReset();
@@ -658,6 +662,7 @@ describe("AdminMatches score sheet review", () => {
     updateBracketDayScheduleMock.mockResolvedValue({ error: null });
     updateScheduledMatchLogisticsMock.mockResolvedValue({ error: null });
     updateSportsCoreMatchRepresentationModeMock.mockResolvedValue(undefined);
+    returnSportsCoreMatchToLiveMock.mockResolvedValue({} as Match);
     isDedicatedSportsCoreEnabledMock.mockReturnValue(false);
     getSportsCoreScoreSheetAwardsContextMock.mockResolvedValue({});
     saveSportsCoreScoreSheetAwardsMock.mockResolvedValue(undefined);
@@ -3232,6 +3237,82 @@ describe("AdminMatches score sheet review", () => {
     expect(supabaseUpdateCalls[0].payload).not.toHaveProperty("scheduled_date");
     expect(supabaseUpdateCalls[0].payload).not.toHaveProperty("home_score");
     expect(supabaseUpdateCalls[0].payload).not.toHaveProperty("away_score");
+  });
+
+  it("reabre jogo encerrado pela laje-api na AWS sem consultar horários nem gravar pelo Supabase", async () => {
+    renderAdminMatches({
+      viewMode: AdminMatchesViewMode.SCORE_SHEET_REVIEW,
+      matches: [
+        buildMatch({
+          id: "aws-finished-live-reopen-match",
+          sport_id: "sport-1",
+          status: MatchStatus.FINISHED,
+          court_name: "Quadra 1",
+          start_time: "2026-12-10T14:41:42.682Z",
+          end_time: "2026-12-10T14:41:51.633Z",
+          home_score: 0,
+          away_score: 2,
+          is_score_sheet_reviewed: false,
+          home_team: buildTeam({ id: "aws-reopen-home", name: "AAAMU" }),
+          away_team: buildTeam({ id: "aws-reopen-away", name: "AGUA" }),
+        }),
+      ],
+    });
+
+    fireEvent.pointerDown(await screen.findByLabelText("Ações do jogo AAAMU x AGUA"));
+    clickFirstMenuItemInMatchCard(getMatchCardContainerByTeamName("AAAMU"), "Editar");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Status do jogo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ao vivo" }));
+    isDedicatedSportsCoreEnabledMock.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(returnSportsCoreMatchToLiveMock).toHaveBeenCalledWith(
+        "aws-finished-live-reopen-match",
+      );
+    });
+    expect(supabaseUpdateCalls).toHaveLength(0);
+    expect(listEditableMatchScheduleSlotsMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Jogo reaberto ao vivo.");
+  });
+
+  it("libera o formulário novamente se a API AWS rejeitar a reabertura", async () => {
+    renderAdminMatches({
+      viewMode: AdminMatchesViewMode.SCORE_SHEET_REVIEW,
+      matches: [
+        buildMatch({
+          id: "aws-finished-live-reopen-error-match",
+          sport_id: "sport-1",
+          status: MatchStatus.FINISHED,
+          court_name: "Quadra 1",
+          start_time: "2026-12-10T14:41:42.682Z",
+          end_time: "2026-12-10T14:41:51.633Z",
+          home_score: 0,
+          away_score: 2,
+          is_score_sheet_reviewed: false,
+          home_team: buildTeam({ id: "aws-reopen-error-home", name: "REABRIR ERRO CASA" }),
+          away_team: buildTeam({ id: "aws-reopen-error-away", name: "REABRIR ERRO VISITANTE" }),
+        }),
+      ],
+    });
+
+    fireEvent.pointerDown(
+      await screen.findByLabelText("Ações do jogo REABRIR ERRO CASA x REABRIR ERRO VISITANTE"),
+    );
+    clickFirstMenuItemInMatchCard(getMatchCardContainerByTeamName("REABRIR ERRO CASA"), "Editar");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Status do jogo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ao vivo" }));
+    isDedicatedSportsCoreEnabledMock.mockReturnValue(true);
+    returnSportsCoreMatchToLiveMock.mockRejectedValueOnce(new Error("Falha de teste"));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => {
+      expect(toastErrorMock).toHaveBeenCalledWith("Falha de teste");
+    });
+    expect(screen.getByRole("button", { name: "Salvar alterações" })).toBeEnabled();
+    expect(supabaseUpdateCalls).toHaveLength(0);
   });
 
   it("mantém o salvar desabilitado até preencher autores dos gols pendentes", async () => {

@@ -489,6 +489,14 @@ export async function finishSportsCoreMatch(
   return toLegacyMatch(response.data);
 }
 
+export async function returnSportsCoreMatchToLive(matchId: string): Promise<Match> {
+  const response = await lajeApiRequest<DataResponse<ApiMatchDto>>(
+    `/matches/${matchId}/return-to-live`,
+    { method: "POST" },
+  );
+  return toLegacyMatch(response.data);
+}
+
 export async function returnSportsCoreMatchToScheduled(
   matchId: string,
   accessToken: string,

@@ -36,6 +36,7 @@ import {
   saveSportsCoreScoreSheetAwards,
   updateSportsCoreScoreSheetReviewState,
   updateSportsCoreMatchRepresentationMode,
+  returnSportsCoreMatchToLive,
 } from "@/integrations/laje-api/sports-core";
 import { shouldRenderIndividualSessions } from "@/components/admin/adminMatchesPagination.utils";
 import {
@@ -2604,9 +2605,19 @@ export function AdminMatches({
     };
   }, [bracketEditionId]);
 
+  const editingMatch = useMemo(() => {
+    if (!editingMatchId) {
+      return null;
+    }
+
+    return matches.find((match) => match.id == editingMatchId) ?? null;
+  }, [editingMatchId, matches]);
+
   useEffect(() => {
     if (
       !editingMatchId ||
+      editingMatch?.status !== MatchStatus.SCHEDULED ||
+      editingMatchDraft?.status !== MatchStatus.SCHEDULED ||
       !editingMatchDraft?.scheduledDate ||
       !editingMatchDraft.location.trim() ||
       !editingMatchDraft.courtName.trim() ||
@@ -2709,6 +2720,8 @@ export function AdminMatches({
     editingMatchDraft?.naipe,
     editingMatchDraft?.scheduledDate,
     editingMatchDraft?.sportId,
+    editingMatchDraft?.status,
+    editingMatch?.status,
     editingMatchId,
   ]);
 
@@ -3060,14 +3073,6 @@ export function AdminMatches({
       {},
     );
   }, [championshipBracketView.competitions]);
-
-  const editingMatch = useMemo(() => {
-    if (!editingMatchId) {
-      return null;
-    }
-
-    return matches.find((match) => match.id == editingMatchId) ?? null;
-  }, [editingMatchId, matches]);
 
   const editingHomeTeamName =
     teams.find((team) => team.id == editingMatchDraft?.homeTeamId)?.name ??
@@ -7230,6 +7235,30 @@ export function AdminMatches({
         matchUpdatePayload.resolved_tie_breaker_rule = resolvedTieBreakRule;
         matchUpdatePayload.resolved_tie_break_winner_team_id = resolvedTieBreakWinnerTeamId;
       }
+    }
+
+    if (shouldReopenFinishedMatchAsLive && isDedicatedSportsCoreEnabled()) {
+      if (didChangeScoreFields || didChangeCardFields || didChangeMatchSets) {
+        setSavingEditingMatch(false);
+        toast.error(
+          "Reabra o jogo sem alterar placar, cartões ou sets. Faça essas alterações pelo Controle ao Vivo.",
+        );
+        return;
+      }
+
+      try {
+        await returnSportsCoreMatchToLive(editingMatchId);
+      } catch (error) {
+        setSavingEditingMatch(false);
+        toast.error(resolveAdminMatchesOperationalErrorMessage(error));
+        return;
+      }
+
+      toast.success("Jogo reaberto ao vivo.");
+      setSavingEditingMatch(false);
+      handleCancelEditingMatch();
+      await Promise.all([onRefetch(), onRefetchChampionshipBracket()]);
+      return;
     }
 
     if (Object.keys(matchUpdatePayload).length > 0) {
